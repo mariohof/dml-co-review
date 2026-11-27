@@ -6,6 +6,8 @@ Beim Start wird nichts installiert und keine Internetverbindung benötigt.
 Auch ein Neubau (Option --neu-bauen) funktioniert ohne Internet.
 
 Voraussetzungen auf dem Rechner: Node.js (20 oder neuer), Python 3, xmllint.
+Diese Programme sind NICHT im Paket enthalten – wie sie eingerichtet werden,
+steht unten im Abschnitt „Voraussetzungen einrichten“.
 
 1. ZIP in einen kurzen Pfad entpacken, z. B. C:\DMRL (lange Pfade können Probleme machen).
    Bitte in einen NEUEN, leeren Ordner entpacken – nicht über eine ältere Version.
@@ -16,3 +18,83 @@ Wird xmllint nicht gefunden: Umgebungsvariable XMLLINT_PATH auf den Pfad zu xmll
 Details bei Problemen stehen in start.log im Ordner DMRL-Management-System.
 
 Weitere Hinweise: START-HIER.md
+
+
+Voraussetzungen einrichten
+==========================
+
+Die drei Programme werden einmalig auf dem Rechner eingerichtet. Ist ein Programm
+bereits vorhanden (siehe „Prüfen“), ist nichts zu tun. In Firmenumgebungen stellt
+häufig die IT die Programme bereit – dann bitte diese Fassung verwenden.
+
+Prüfen (Eingabeaufforderung öffnen: Windows-Taste, „cmd“ eingeben, Enter):
+
+   node --version       erwartet: v20.x.x oder höher
+   py -3 --version      erwartet: Python 3.9 oder höher  (alternativ: python --version)
+   xmllint --version    erwartet: eine Versionsangabe von libxml2
+
+Meldet Windows „… ist nicht als interner oder externer Befehl … erkannt“, fehlt das
+Programm oder sein Ordner ist nicht im Suchpfad (PATH) – siehe „Ordner in den PATH
+aufnehmen“.
+
+
+Node.js (Version 20 oder neuer)
+-------------------------------
+Download: https://nodejs.org  →  aktuelle LTS-Version für Windows x64.
+
+  Variante A – Installer (.msi, Administratorrechte nötig):
+    Installer ausführen, Standardeinstellungen übernehmen. Der Ordner wird
+    automatisch in den PATH eingetragen.
+
+  Variante B – ZIP ohne Installation (keine Administratorrechte nötig):
+    „Windows Binary (.zip)“ herunterladen und z. B. nach C:\tools\node entpacken,
+    sodass C:\tools\node\node.exe existiert. Danach C:\tools\node in den PATH
+    aufnehmen.
+
+  Hinweis: npm ist bei Node.js dabei. Es wird für den Start nicht ins Internet
+  zugegriffen; ein Firmen-Proxy spielt daher keine Rolle.
+
+
+Python 3 (Version 3.9 oder neuer)
+---------------------------------
+Download: https://www.python.org/downloads/windows/  →  „Windows installer (64-bit)“.
+
+    Installer ausführen und im ersten Fenster unbedingt
+    „Add python.exe to PATH“ ankreuzen. Ohne Administratorrechte die
+    Installation „nur für mich“ (ohne „for all users“) wählen.
+    Der Installer richtet auch den Starter „py“ ein, den Start.bat bevorzugt.
+
+  Start.bat sucht zuerst „py“, dann „python“. Eine der beiden muss in der
+  Eingabeaufforderung funktionieren.
+
+
+xmllint (für die XSD-Prüfung)
+-----------------------------
+xmllint gehört zur Bibliothek libxml2. Für Windows gibt es kein offizielles
+Installationsprogramm; üblich ist ein libxml2-Binärpaket (ZIP) für Windows x64,
+z. B. von der IT bereitgestellt oder aus MSYS2 (https://www.msys2.org,
+Paket mingw-w64-x86_64-libxml2).
+
+    Den Ordner mit xmllint.exe z. B. nach C:\tools\xmllint\bin legen.
+    WICHTIG: Die zugehörigen DLL-Dateien (z. B. libxml2*.dll, zlib*.dll,
+    iconv*.dll) müssen im selben Ordner wie xmllint.exe liegen, sonst startet
+    xmllint nicht.
+
+  Dann EINE der beiden Möglichkeiten:
+    a) C:\tools\xmllint\bin in den PATH aufnehmen, oder
+    b) Benutzervariable XMLLINT_PATH anlegen mit dem vollständigen Pfad,
+       z. B. C:\tools\xmllint\bin\xmllint.exe
+
+  Ohne xmllint startet die Anwendung nicht (die Startprüfung meldet es).
+
+
+Ordner in den PATH aufnehmen (ohne Administratorrechte)
+-------------------------------------------------------
+1. Windows-Taste, „Umgebungsvariablen“ eingeben und
+   „Umgebungsvariablen für dieses Konto bearbeiten“ öffnen.
+2. Im oberen Bereich (Benutzervariablen) „Path“ auswählen → „Bearbeiten“.
+3. „Neu“ → Ordner eintragen, z. B. C:\tools\node bzw. C:\tools\xmllint\bin.
+4. Mit „OK“ schließen. Eine Variable wie XMLLINT_PATH wird im selben Fenster
+   über „Neu…“ angelegt.
+5. Alle offenen Eingabeaufforderungen schließen und neu öffnen – erst dann
+   gelten die Änderungen. Danach die Befehle unter „Prüfen“ erneut ausführen.
