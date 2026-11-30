@@ -1,6 +1,6 @@
 # PROJ-20: XML-Prüfung & Excel-Konvertierung
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-11-14
 **Last Updated:** 2026-11-30
 
@@ -985,6 +985,38 @@ Gemeinsamer Teil (Aufteilung „zu prüfen“ / „gelöscht“, Sammelhinweis):
 - **Bugs Found:** 2 (0 Critical, 0 High, 0 Medium, 2 Low, davon 1 vorbestehend)
 - **Security:** Pass
 - **Production Ready:** YES (keine Critical/High-Bugs)
+
+### QA Refinement 2026-11-30 — Einträge mit Eintragstyp `d` ohne inhaltliche Prüfung
+**Getestet:** Chromium (Playwright), Desktop, echte XSD-Prüfung. Gemeinsame Regeln siehe PROJ-8, QA-Lauf 7.
+
+**Akzeptanzkriterien (7/7 bestanden)**
+- [x] SNS-Konflikt nur im `d`-Eintrag → kein Fehler, weder beim `d`- noch beim anderen Eintrag (Unit, E2E)
+- [x] `d`-Eintrag mit anderem Infonamen, abweichendem MI, leerem Pflichtfeld oder ungültigem Format → kein Fehler; Originalwerte in der Excel-Datei (Unit)
+- [x] Dieselben Abweichungen mit `n`/`c`/ohne Eintragstyp → Fehler wie bisher (Unit, E2E mit `n`)
+- [x] Doppelter DMC mit `d` → C (Unit)
+- [x] Sammelhinweis „N Einträge mit Eintragstyp d (gelöscht) …“ genau einmal, nur bei `d`-Einträgen; „Keine Fehler“ bleibt (Unit, E2E „0 Fehler, 2 Hinweise“)
+- [x] Excel-Datei mit Abweichungen nur in `d`-Einträgen besteht die Regelprüfung des Check-ins (Unit)
+- [x] Zweiter Hinweis „Bei 1 Eintrag mit Eintragstyp d weichen Format oder Pflichtfelder ab …“; nicht bei nur ergänzten Ausgabedaten (Unit)
+
+**Edge Cases (4/4 bestanden)**
+- [x] Doppelte DMC mit `d` → C (Unit)
+- [x] Alle Einträge `d` → Datei-MI leer (Unit; 2.3, 4.2, 6.0)
+- [x] `d`-Eintrag mit leerem Ausgabetyp → ergänzt (`deleted`, `001`, Datum) und im Hinweis „ergänzt“ gezählt (Unit)
+- [x] Eintragstyp `D` → geprüft, Formatfehler A (Unit)
+
+**Zusätzlich getestet**
+- [x] `d`-Eintrag mit unvollständigem Datum: kein Fehler, nicht ergänzt, zweiter Hinweis (Check-in würde abweisen)
+- [x] `d`-Eintrag mit `security` `1`: kein zweiter Hinweis, weil der Check-in auffüllt
+- [x] `d`-Eintrag mit Ausgabetyp, aber ohne Ausgabenummer: nur der zweite `d`-Hinweis, kein doppelter Hinweis „beim Check-in Pflicht“
+- [x] Regression: Hinweis- und Fehlerzählung, Ergänzung der Ausgabedaten, Excel-Aufbau unverändert (bestehende Tests angepasst, alle grün)
+
+**Beobachtung (kein Bug, laut Spec so gewollt):** Das Werkzeug prüft die Typ-Regel F nicht. Ein `d`-Eintrag mit Ausgabetyp `new` ergibt daher im Werkzeug keinen Hinweis, wird beim Check-in aber mit F abgewiesen. Das war schon vor diesem Refinement so (QA-Unit dokumentiert es). Der zweite Hinweis zählt laut Spec nur A/B.
+
+**Security Audit:** keine neuen Eingaben, keine Serverfunktion, nichts gespeichert. Keine Befunde.
+
+**Regression:** Vitest 809 bestanden (1 übersprungen), Playwright 180/180.
+
+**Bugs:** keine. **Ergebnis:** bestanden. Status **Approved**.
 
 ## Deployment
 _To be added by /deploy_

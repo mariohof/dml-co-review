@@ -1,6 +1,6 @@
 # PROJ-8: Fachliches Regelwerk
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-11-12
 **Last Updated:** 2026-11-30
 
@@ -590,6 +590,47 @@ Keine neuen Bugs in diesem Feature.
 - [x] SEND mit Einträgen ohne `security` (2.3 und 6.0): kein Element je Eintrag, XSD-gültig
 - [x] Regression: Format `01`–`20` und Auffüllen führender Nullen unverändert; `infoname`/`language`/`country` weiterhin Pflicht
 - **Ergebnis:** 8/8 bestanden, keine Bugs. Status **Approved**.
+
+### QA-Lauf 7 — Refinement Einträge mit Eintragstyp `d` (2026-11-30)
+**Getestet:** Chromium (Playwright), Desktop. Mobil wird laut Vorgabe nicht getestet (Nur Desktop). Echte XSD-Prüfung (xmllint) in den E2E-Tests.
+
+**Akzeptanzkriterien „Einträge mit Eintragstyp `d`“ (13/13 bestanden)**
+- [x] Tech-Name-Konflikt mit `d`-Eintrag: kein Fehler, weder beim `d`-Eintrag noch beim anderen Eintrag — Check-in, REPLY, Werkzeug (Unit; E2E Check-in-Dialog und Werkzeug)
+- [x] Info-Name-Konflikt mit `d`-Eintrag: kein Fehler (Unit, E2E Werkzeug)
+- [x] Anderer `modelic` beim `d`-Eintrag: kein MI-Fehler (Check-in, REPLY; Unit)
+- [x] Dieselben Abweichungen ohne `d` werden wie bisher gemeldet (Unit; E2E Check-in mit `c`, Werkzeug mit `n`)
+- [x] Check-in: `chapnum` `A5B7` und leeres `rpc` beim `d`-Eintrag bleiben Fehler (Unit)
+- [x] Check-in: `issno` `1` beim `d`-Eintrag wird aufgefüllt (Hinweis, Unit)
+- [x] REPLY/Werkzeug: leeres Pflichtfeld bzw. ungültiges Format beim `d`-Eintrag ist kein Fehler (Unit)
+- [x] Doppelter DMC mit `d`-Beteiligung → C (Check-in, REPLY, Werkzeug; Unit)
+- [x] Check-in: `d` mit Ausgabetyp `new` → Typ-Regel F (Unit)
+- [x] REPLY: `d` ohne Antwort bzw. `n` ohne Begründung → H (Unit)
+- [x] REPLY: geändertes Feld eines `d`-Eintrags → G „verändert“ (Unit; E2E REPLY-Dialog, keine Übernahme)
+- [x] Sammelhinweis mit Anzahl, Text je Quelle, Einzahl/Mehrzahl, blockiert nicht (Unit; E2E REPLY-Dialog „11 Einträge …“ mit Übernahme, Check-in-Dialog „1 Eintrag …“)
+- [x] Eintragstyp `D` wird normal geprüft, Formatfehler A (Unit)
+
+**Edge Cases (4/4 bestanden)**
+- [x] E/I über alle Einträge außer `d`; Eintrag mit `deleted`, aber leerem Eintragstyp wird geprüft (Unit)
+- [x] Eintragstyp beim Check-in von `d` auf `c` geändert → wieder voll geprüft (QA-Unit)
+- [x] Alle Einträge `d` → D/E/I prüfen nichts, Sammelhinweis mit Gesamtzahl (Unit; QA-Unit mit 4.2- und 6.0-Beispiel)
+- [x] Datei einer anderen DMRL nur mit `d`-Einträgen und fremdem MI → Regel F (fehlende Einträge) (QA-Unit)
+
+**Zusätzlich getestet (Red Team / nicht dokumentierte Fälle)**
+- [x] Issue 4.2/5.0/6.0: `dmlEntryType="d"` wird vom gemeinsamen Leser erkannt; das 6.0-Beispiel meldet mit `d` keine E/I-Fehler mehr
+- [x] CSV-/Excel-Check-in: „ d “ mit Leerzeichen gilt nach dem Entfernen der Leerzeichen als `d`
+- [x] XML (REPLY, Werkzeug): `type=" d "` wird nicht gekürzt, gilt also nicht als gelöscht → Formatfehler A (vorsichtige Richtung, kein Bug)
+- [x] Hinweise ändern nichts an „abgelehnt“/„übernommen“: Dialoge und Verlauf zählen nur Fehler
+- [x] Meldungstexte enthalten nur Zahlen, keine Dateiinhalte → keine Einschleusung von Inhalten möglich
+
+**Security Audit:** Reine Änderung der Prüflogik im Browser; keine neuen Eingaben, Serverfunktionen oder gespeicherten Daten. Keine Befunde.
+
+**Regression:** Vitest 809 bestanden (1 übersprungen), Playwright 180/180, Tests des Startskripts OK.
+
+**Bugs:** keine.
+
+**Neue Tests:** `src/lib/rules/check/deleted-entries.test.ts` (21), `src/lib/workflows/qa-proj8-20-geloescht.test.ts` (10), `tests/PROJ-8-20-geloeschte-eintraege.spec.ts` (6).
+
+**Ergebnis:** bestanden, keine Bugs. Status **Approved**.
 
 ## Deployment
 _To be added by /deploy_
