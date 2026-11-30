@@ -62,8 +62,8 @@ export function checkOutXlsxToCsv(bytes: Uint8Array): string {
   const sheet = strFromU8(unzipSync(new Uint8Array(bytes))["xl/worksheets/sheet1.xml"])
   const decode = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
   const quote = (v: string) => (/[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
-  const rows = [...sheet.matchAll(/<row r="\d+">(.*?)<\/row>/gs)].map(([, row]) =>
-    [...row.matchAll(/<c r="[A-Z]+\d+" s="\d+"(?:\/>| t="inlineStr"><is><t xml:space="preserve">(.*?)<\/t><\/is><\/c>)/gs)].map(([, t]) => quote(decode(t ?? "")))
+  const rows = [...sheet.matchAll(/<row r="\d+">([\s\S]*?)<\/row>/g)].map(([, row]) =>
+    [...row.matchAll(/<c r="[A-Z]+\d+" s="\d+"(?:\/>| t="inlineStr"><is><t xml:space="preserve">([\s\S]*?)<\/t><\/is><\/c>)/g)].map(([, t]) => quote(decode(t ?? "")))
   )
   return "\uFEFF" + rows.map((cells) => cells.join(";")).join("\r\n") + "\r\n"
 }

@@ -56,6 +56,7 @@ export function parseXmllintOutput(stderr: string): ParsedOutput {
 
 interface RunOutcome {
   code: number | null
+  signal: NodeJS.Signals | null
   stderr: string
   timedOut: boolean
   notFound: boolean
@@ -83,14 +84,14 @@ function runXmllint(program: string, args: string[], input: Uint8Array, timeoutM
     child.on("error", (error: NodeJS.ErrnoException) => {
       // Nur Programmpfad und Fehlercode (kein Dateiinhalt) — landet bei Start per Startskript in start.log
       console.error(`[xsd-pruefung] xmllint konnte nicht gestartet werden (${error.code ?? "unbekannt"}): ${program}`)
-      finish({ code: null, stderr, timedOut, notFound: error.code === "ENOENT" || error.code === "EACCES" })
+      finish({ code: null, signal: null, stderr, timedOut, notFound: error.code === "ENOENT" || error.code === "EACCES" })
     })
     child.stderr.setEncoding("utf8")
     child.stderr.on("data", (chunk: string) => {
       size += chunk.length
       if (size <= MAX_OUTPUT_BYTES) stderr += chunk
     })
-    child.on("close", (code) => finish({ code, stderr, timedOut, notFound: false }))
+    child.on("close", (code, signal) => finish({ code, signal, stderr, timedOut, notFound: false }))
     // EPIPE, falls xmllint vorzeitig endet, ist kein eigener Fehler
     child.stdin.on("error", () => {})
     child.stdin.end(Buffer.from(input))
@@ -127,5 +128,22 @@ export async function validateWithXmllint(input: Uint8Array, issue: S1000dIssue,
     case 5:
       return { state: "nicht_verfuegbar", reason: "schema_fehlt" }
   }
+  console.error(describeUnexpected(program, outcome, findings.length))
   return { state: "nicht_verfuegbar", reason: "unerwartet" }
+}
+
+/**
+ * Protokollzeile für eine unerwartete Antwort (landet bei Start per Startskript in start.log).
+ * Bewusst ohne Meldungstexte: xmllint zitiert darin Werte und Quelltextzeilen der geprüften Datei.
+ * Windows meldet Abstürze als großen Exit-Code (z. B. 3221225477 = 0xC0000005, Speicherzugriffsfehler) → zusätzlich hexadezimal.
+ */
+export function describeUnexpected(program: string, outcome: Pick<RunOutcome, "code" | "signal" | "stderr">, findingCount: number): string {
+  const { code, signal, stderr } = outcome
+  const exit =
+    code === null ? "kein Exit-Code" : code > 255 || code < 0 ? `Exit-Code ${code} (0x${(code >>> 0).toString(16).toUpperCase()})` : `Exit-Code ${code}`
+  const lines = stderr.split(/\r?\n/).filter((line) => line.trim() !== "").length
+  return (
+    `[xsd-pruefung] unerwartete Antwort von xmllint (${program}): ${exit}${signal ? `, Signal ${signal}` : ""}, ` +
+    `${lines} Ausgabezeilen, ${findingCount} erkannte Meldungen. Möglicherweise ist xmllint veraltet (empfohlen: libxml2 2.9.10 oder neuer).`
+  )
 }

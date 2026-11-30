@@ -2,7 +2,7 @@
 
 ## Status: Approved
 **Created:** 2026-11-12
-**Last Updated:** 2026-11-13
+**Last Updated:** 2026-11-30
 
 ## Dependencies
 - Requires: PROJ-11 (XSD-Validierung) — xmllint wird als Voraussetzung geprüft
@@ -76,6 +76,7 @@ Alle drei liegen im Hauptordner des Projekts.
 - [ ] Angenommen Python ist älter als 3.9, wenn das Startskript läuft, dann meldet es die benötigte Version und beendet sich
 - [ ] Angenommen Node.js fehlt oder ist älter als 20, wenn das Startskript läuft, dann bricht es mit einem Installationshinweis für das erkannte Betriebssystem ab
 - [ ] Angenommen xmllint fehlt, wenn das Startskript läuft, dann bricht es mit einem Installationshinweis für das erkannte Betriebssystem ab
+- [ ] Angenommen xmllint ist älter als libxml2 2.9.10, wenn das Startskript läuft, dann zeigt es eine WARNUNG mit gefundener und empfohlener Version sowie dem Installationshinweis und startet trotzdem (Bugfix 2026-11-30)
 - [ ] Angenommen eine Voraussetzung fehlt, wenn das Startskript abbricht, dann wurde nichts installiert oder gestartet
 
 ### Installieren, Bauen, Starten
@@ -374,6 +375,14 @@ Gemeldet über `start.log` vom Windows-11-Rechner (Firmenrechner, portable Node.
 - **Tests:** 2 neue Unit-Tests in `scripts/test_start.py` (14/14 grün; ohne Fix schlagen beide fehl). Den ganzen Ablauf (`--neu-bauen`, Proxy auf ein nicht erreichbares Ziel gesetzt, also ohne Internet) habe ich auf macOS geprüft: Build ok, Start ok, Seiten 200, XSD-Prüfung ok.
 - **BUG-WIN-4 (High) — „xmllint wurde nicht gefunden“ in der App:** Das Startskript findet xmllint (`c:\tools\xmllint\bin\xmllint.exe`, libxml 2.9.3), die App (Node.js `spawn("xmllint")`) unter Windows aber nicht. Die Suche im Systempfad verhält sich bei Python und Node.js/libuv unterschiedlich. **Fix:** Das Startskript übergibt der App den gefundenen vollständigen Pfad als `XMLLINT_PATH`. Die App protokolliert Startfehler von xmllint (Fehlercode und Programmpfad, kein Dateiinhalt) in `start.log`. Ein leeres `XMLLINT_PATH` gilt wie im Startskript als nicht gesetzt. 1 neuer Unit-Test (15/15 grün).
 - **Offline-Paket für Windows x64:** Projekt plus `node_modules` mit Windows-x64-Binärdateien (`npm ci --os=win32 --cpu=x64`, `.bin` als `.cmd`-Shims), vorgebautes `.next` und `.start-stand.json` (keine Installation, kein Build beim Start).
+
+### Bugfix 2026-11-30 (Windows-11-Rechner des Product Owners: veraltetes xmllint)
+- **BUG-WIN-5 (High) — XSD-Prüfung „nicht verfügbar“ bei fehlerhaften Dateien:** Auf dem Windows-Rechner lief libxml2 2.9.3 (Windows-Build von 2015). Gültige Dateien wurden korrekt geprüft. Bei Schemafehlern (Demo-Testdatei 1 als REPLY für PHUNGUN) meldete die App aber „XSD-Prüfung nicht verfügbar — Die Prüffunktion hat unerwartet geantwortet“. Vermutete Ursache: xmllint stürzt beim Erzeugen der Meldung „Expected is one of …“ ab; der Absturz-Exit-Code wurde nicht ermittelt. Die Startprüfung (`xmllint --version`) bestand trotzdem. **Abhilfe beim PO:** xmllint durch libxml2 2.15.4 aus den MSYS2-Paketen (UCRT64: libxml2, libiconv, zlib) ersetzt; danach erschien der Schemafehler korrekt (vom PO bestätigt).
+- **Fix im Startskript:** `xmllint_version_warning()` liest die Version aus `xmllint --version` (`libxml version 20903` → 2.9.3). Unter `MIN_LIBXML = 2.9.10` gibt es eine WARNUNG mit Installationshinweis; der Start wird **nicht** abgebrochen, weil gültige Dateien auch mit älteren Versionen funktionieren. Der Windows-Hinweis (`XMLLINT_HINT`) nennt jetzt die MSYS2-Pakete. Unbekanntes Versionsformat → keine Warnung.
+- **Anleitungen:** `START-HIER.md` (Voraussetzungen, Störungstabelle) und `OFFLINE-WINDOWS-LIESMICH.txt` nennen die Mindestversion und die MSYS2-Pakete samt DLLs.
+- **Tests:** 3 neue Unit-Tests in `scripts/test_start.py` (18/18 grün).
+- Siehe auch PROJ-11 (Protokollzeile bei unerwarteter xmllint-Antwort).
+- Nebenbei behoben: `tests/helpers.ts` nutzte das Regex-Kennzeichen `s`, das das Bauziel ES2017 nicht erlaubt. Dadurch brach `next build` auf dem Mac ab (TypeScript-Prüfung). Ersetzt durch `[\s\S]`.
 
 ## Deployment
 _To be added by /deploy_

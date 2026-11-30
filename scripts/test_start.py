@@ -178,6 +178,26 @@ class WindowsRobustnessTests(unittest.TestCase):
             start.start_server("node", 8877, found)
         self.assertEqual(popen.call_args.kwargs["env"]["XMLLINT_PATH"], found)
 
+    def test_parse_libxml_version(self):
+        self.assertEqual(start.parse_libxml_version("c:\\tools\\xmllint\\bin\\xmllint.exe: using libxml version 20903"), (2, 9, 3))
+        self.assertEqual(start.parse_libxml_version("xmllint: using libxml version 21504-GITv2.15.4"), (2, 15, 4))
+        self.assertIsNone(start.parse_libxml_version("unbekannt"))
+
+    def test_outdated_xmllint_warns_but_does_not_abort(self):
+        with mock.patch.object(start, "os_name", return_value="windows"), mock.patch.object(
+            start, "run_quiet", return_value=(0, "xmllint.exe: using libxml version 20903")
+        ):
+            warning = start.xmllint_version_warning("C:/tools/xmllint/bin/xmllint.exe")
+        self.assertIsNotNone(warning)
+        self.assertIn("libxml2 2.9.3", warning)
+        self.assertIn("2.9.10", warning)
+        self.assertIn("MSYS2", warning)
+
+    def test_current_or_unknown_xmllint_gives_no_warning(self):
+        for output in ["xmllint: using libxml version 20913", "xmllint: using libxml version 21504", "", "kaputt"]:
+            with self.subTest(output=output), mock.patch.object(start, "run_quiet", return_value=(0, output)):
+                self.assertIsNone(start.xmllint_version_warning("xmllint"))
+
     def test_build_uses_found_node_directly(self):
         with mock.patch.object(start, "run_logged") as run_logged:
             start.build("C:\\tools\\node\\node.EXE")

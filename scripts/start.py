@@ -97,11 +97,16 @@ NODE_HINT = {
 XMLLINT_HINT = {
     "macos": "xmllint ist unter macOS normalerweise vorinstalliert. Falls nicht: Xcode-Befehlszeilenwerkzeuge installieren (xcode-select --install).",
     "windows": (
-        "xmllint (libxml2) installieren, z. B. das libxml2-Binärpaket für Windows, und den Ordner mit xmllint.exe in den Systempfad "
-        "aufnehmen — oder den Pfad in der Umgebungsvariable XMLLINT_PATH angeben (z. B. C:\\libxml2\\bin\\xmllint.exe)."
+        "xmllint (libxml2) installieren, z. B. aus den MSYS2-Paketen mingw-w64-ucrt-x86_64-libxml2, -libiconv und -zlib "
+        "(xmllint.exe und alle DLLs in einen Ordner), und diesen Ordner in den Systempfad aufnehmen — oder den Pfad in der "
+        "Umgebungsvariable XMLLINT_PATH angeben (z. B. C:\\tools\\xmllint\\bin\\xmllint.exe). Siehe START-HIER.md."
     ),
     "linux": "xmllint installieren: Paket libxml2-utils (Debian/Ubuntu: sudo apt install libxml2-utils) bzw. libxml2 (Fedora).",
 }
+
+# Ältere xmllint-Versionen (z. B. der verbreitete Windows-Build 2.9.3) prüfen gültige Dateien korrekt,
+# versagen aber bei Schemafehlern → die App meldet dann „XSD-Prüfung nicht verfügbar“ (Bugfix 2026-11-30)
+MIN_LIBXML = (2, 9, 10)
 
 
 # ---------------------------------------------------------------- Voraussetzungen
@@ -149,6 +154,29 @@ def find_xmllint() -> str:
     # Vollständiger Pfad: wird der App als XMLLINT_PATH übergeben, damit sie genau dieses Programm verwendet
     # (Node.js sucht unter Windows anders im Systempfad als Python)
     return str(Path(shutil.which(program) or program).resolve())
+
+
+def parse_libxml_version(text: str) -> Optional[Tuple[int, int, int]]:
+    """„xmllint: using libxml version 20903“ → (2, 9, 3)"""
+    match = re.search(r"libxml version (\d{5,6})", text)
+    if not match:
+        return None
+    number = int(match.group(1))
+    return number // 10000, number // 100 % 100, number % 100
+
+
+def xmllint_version_warning(program: str) -> Optional[str]:
+    """Warnung bei veraltetem xmllint; der Start wird nicht abgebrochen (gültige Dateien funktionieren auch damit)."""
+    _, output = run_quiet([program, "--version"])
+    version = parse_libxml_version(output)
+    if not version or version >= MIN_LIBXML:
+        return None
+    found = ".".join(map(str, version))
+    minimum = ".".join(map(str, MIN_LIBXML))
+    return (
+        f"WARNUNG: xmllint ist veraltet (libxml2 {found}, empfohlen {minimum} oder neuer). Fehlerhafte XML-Dateien werden damit "
+        f"möglicherweise nicht erkannt — die XSD-Prüfung meldet dann „nicht verfügbar“.\n{XMLLINT_HINT[os_name()]}"
+    )
 
 
 # ---------------------------------------------------------------- Port
@@ -367,6 +395,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     node, npm = find_node()
     xmllint = find_xmllint()
     ok()
+    warning = xmllint_version_warning(xmllint)
+    if warning:
+        say(warning)
 
     step(f"Prüfe Port {args.port}")
     if port_in_use(args.port):

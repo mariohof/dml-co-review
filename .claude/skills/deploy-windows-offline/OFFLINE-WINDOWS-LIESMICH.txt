@@ -31,7 +31,7 @@ Prüfen (Eingabeaufforderung öffnen: Windows-Taste, „cmd“ eingeben, Enter):
 
    node --version       erwartet: v20.x.x oder höher
    py -3 --version      erwartet: Python 3.9 oder höher  (alternativ: python --version)
-   xmllint --version    erwartet: eine Versionsangabe von libxml2
+   xmllint --version    erwartet: libxml version 20910 oder höher (= 2.9.10)
 
 Meldet Windows „… ist nicht als interner oder externer Befehl … erkannt“, fehlt das
 Programm oder sein Ordner ist nicht im Suchpfad (PATH) – siehe „Ordner in den PATH
@@ -71,14 +71,23 @@ Download: https://www.python.org/downloads/windows/  →  „Windows installer (
 xmllint (für die XSD-Prüfung)
 -----------------------------
 xmllint gehört zur Bibliothek libxml2. Für Windows gibt es kein offizielles
-Installationsprogramm; üblich ist ein libxml2-Binärpaket (ZIP) für Windows x64,
-z. B. von der IT bereitgestellt oder aus MSYS2 (https://www.msys2.org,
-Paket mingw-w64-x86_64-libxml2).
+Installationsprogramm. Benötigt wird libxml2 2.9.10 oder neuer – ältere
+Windows-Builds (z. B. 2.9.3 von 2015) prüfen gültige Dateien korrekt, erkennen
+fehlerhafte Dateien aber nicht (die Anwendung meldet dann „XSD-Prüfung nicht
+verfügbar – Die Prüffunktion hat unerwartet geantwortet“).
 
-    Den Ordner mit xmllint.exe z. B. nach C:\tools\xmllint\bin legen.
-    WICHTIG: Die zugehörigen DLL-Dateien (z. B. libxml2*.dll, zlib*.dll,
-    iconv*.dll) müssen im selben Ordner wie xmllint.exe liegen, sonst startet
-    xmllint nicht.
+Empfohlen: die MSYS2-Pakete (UCRT64) von https://mirror.msys2.org/mingw/ucrt64/
+auf einem Rechner mit Internet herunterladen:
+    mingw-w64-ucrt-x86_64-libxml2-<Version>-any.pkg.tar.zst
+    mingw-w64-ucrt-x86_64-libiconv-<Version>-any.pkg.tar.zst
+    mingw-w64-ucrt-x86_64-zlib-<Version>-any.pkg.tar.zst
+Entpacken (z. B. mit 7-Zip oder „tar -xf <Datei>“); die Dateien liegen jeweils
+im Unterordner ucrt64\bin.
+
+    xmllint.exe und alle DLL-Dateien (libxml2-16.dll, libiconv-2.dll,
+    libcharset-1.dll, zlib1.dll) z. B. nach C:\tools\xmllint\bin legen.
+    WICHTIG: Die DLL-Dateien müssen im selben Ordner wie xmllint.exe liegen,
+    sonst startet xmllint nicht.
 
   Dann EINE der beiden Möglichkeiten:
     a) C:\tools\xmllint\bin in den PATH aufnehmen, oder
@@ -86,6 +95,7 @@ Paket mingw-w64-x86_64-libxml2).
        z. B. C:\tools\xmllint\bin\xmllint.exe
 
   Ohne xmllint startet die Anwendung nicht (die Startprüfung meldet es).
+  Ist xmllint älter als 2.9.10, startet sie mit einer WARNUNG.
 
 
 Ordner in den PATH aufnehmen (ohne Administratorrechte)

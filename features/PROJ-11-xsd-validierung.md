@@ -2,7 +2,7 @@
 
 ## Status: Approved
 **Created:** 2026-11-12
-**Last Updated:** 2026-11-14
+**Last Updated:** 2026-11-30
 
 ## Dependencies
 - Requires: PROJ-5 (Systemverwaltung) — S1000D-Issue des Systems bestimmt das Schema
@@ -100,6 +100,7 @@ Für die Vorführung werden fehlerhafte REPLY-Dateien bereitgestellt (auf Basis 
 - **Datei mit BOM oder anderer Kodierung (ISO-8859-1 mit XML-Deklaration):** xmllint wertet die Deklaration aus; ungültige Kodierung → Wohlgeformtheitsfehler.
 - **Externe Verweise in der Datei (DTD, Entities aus dem Internet):** werden nicht nachgeladen; Prüfung offline.
 - **Schema-Datei fehlt oder ist beschädigt:** wie „Prüfung nicht verfügbar".
+- **Veraltetes xmllint (z. B. Windows-Build 2.9.3) liefert bei fehlerhaften Dateien einen unbekannten Exit-Code oder stürzt ab:** „Prüfung nicht verfügbar — Die Prüffunktion hat unerwartet geantwortet"; Protokollzeile in `start.log` (Bugfix 2026-11-30).
 - **Langsame Prüfung (große Datei):** Fortschrittsanzeige; Abbruch nach Zeitlimit mit „Prüfung hat zu lange gedauert".
 - **System-Issue wird geändert:** nur möglich, solange kein Workflow verwendet wurde (PROJ-5); danach bleibt das Schema fest.
 
@@ -311,6 +312,13 @@ _Stand 2026-11-13 — `/backend` (PROJ-11)_
 - **Offene Bugs:** keine
 - **Security:** Pass
 - **Production Ready:** YES
+
+### Bugfix 2026-11-30 (veraltetes xmllint unter Windows)
+- **Anlass:** BUG-WIN-5 (siehe PROJ-19). Mit libxml2 2.9.3 unter Windows führte Demo-Testdatei 1 zu „nicht verfügbar / unerwartet“ statt zum Schemafehler. Weder die App noch `start.log` gaben einen Hinweis auf die Ursache.
+- **Fix:** Endet xmllint mit einem unbekannten Ergebnis, schreibt die Serverfunktion eine Protokollzeile (`describeUnexpected`): Programmpfad, Exit-Code (Windows-Absturzcodes zusätzlich hexadezimal, z. B. `0xC0000005`), Signal, Zahl der Ausgabezeilen und der erkannten Meldungen sowie den Hinweis auf ein möglicherweise veraltetes xmllint (empfohlen ≥ 2.9.10). **Keine Meldungstexte:** xmllint zitiert darin Werte und Quelltextzeilen der Datei, und laut Spec wird nichts davon protokolliert.
+- Das Ergebnis für den Benutzer ist unverändert („nicht verfügbar — unerwartet“, Vorgang blockiert).
+- **Tests:** 2 neue Unit-Tests in `src/lib/xsd/server/xmllint.test.ts`: Ersatzprogramm mit unbekanntem Exit-Code, wobei die Protokollzeile keinen Dateiinhalt enthält; Formatierung von Absturzcodes und Signalen.
+- **Gegenprobe:** libxml2 2.15.4 (Homebrew bzw. MSYS2) liefert für alle Demo-Testdateien dieselben Ergebnisse wie 2.9.13.
 
 ## Deployment
 _To be added by /deploy_

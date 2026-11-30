@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
-import { parseXmllintOutput, validateWithXmllint } from "./xmllint"
+import { describeUnexpected, parseXmllintOutput, validateWithXmllint } from "./xmllint"
 
 /** Integrationstests mit dem echten xmllint (PROJ-11 Tech Design I); übersprungen, wenn es fehlt */
 const hasXmllint = spawnSync("xmllint", ["--version"]).status === 0
@@ -105,5 +106,37 @@ describe.skipIf(!hasXmllint)("XSD-Prüfung mit xmllint", () => {
       reason: "schema_fehlt",
     })
     expect(await validateWithXmllint(xml, "2.3", { timeoutMs: 1 })).toEqual({ state: "nicht_verfuegbar", reason: "zeitlimit" })
+  })
+
+  it("unerwartete Antwort (z. B. Absturz eines veralteten xmllint): nicht verfügbar + Protokollzeile ohne Dateiinhalt", async () => {
+    if (process.platform === "win32") return
+    // Ersatzprogramm: schreibt eine Meldung mit Dateiinhalt und endet mit einem Exit-Code, den xmllint nicht kennt
+    const fake = join(mkdtempSync(join(tmpdir(), "xmllint-fake-")), "xmllint")
+    writeFileSync(fake, '#!/bin/sh\ncat >/dev/null\necho "-:5: element x: Schemas validity error : Wert GEHEIM-123" >&2\nexit 7\n')
+    chmodSync(fake, 0o755)
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await validateWithXmllint(demo("TEST-1_Pflichtelement-fehlt.XML"), "2.3", { xmllintPath: fake })).toEqual({
+        state: "nicht_verfuegbar",
+        reason: "unerwartet",
+      })
+      expect(log).toHaveBeenCalledTimes(1)
+      const line = String(log.mock.calls[0][0])
+      expect(line).toContain("[xsd-pruefung] unerwartete Antwort von xmllint")
+      expect(line).toContain("Exit-Code 7")
+      expect(line).toContain("1 Ausgabezeilen, 1 erkannte Meldungen")
+      expect(line).not.toContain("GEHEIM")
+    } finally {
+      log.mockRestore()
+    }
+  })
+})
+
+describe("describeUnexpected", () => {
+  it("zeigt Windows-Absturzcodes zusätzlich hexadezimal und nennt Signale", () => {
+    expect(describeUnexpected("xmllint.exe", { code: 3221225477, signal: null, stderr: "" }, 0)).toContain(
+      "Exit-Code 3221225477 (0xC0000005), 0 Ausgabezeilen, 0 erkannte Meldungen"
+    )
+    expect(describeUnexpected("xmllint", { code: null, signal: "SIGSEGV", stderr: "" }, 0)).toContain("kein Exit-Code, Signal SIGSEGV")
   })
 })

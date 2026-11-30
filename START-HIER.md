@@ -8,7 +8,7 @@ Prototyp zur Verwaltung von Datenmodul-Anforderungslisten (S1000D). Er läuft **
 |---|---|---|---|
 | **Python 3.9 oder neuer** | meist vorhanden; sonst [python.org](https://www.python.org/downloads/) | [python.org](https://www.python.org/downloads/) — beim Installieren „Add python.exe to PATH" ankreuzen | meist vorhanden (`python3`) |
 | **Node.js 20 oder neuer** | [nodejs.org](https://nodejs.org) (LTS) oder `brew install node` | [nodejs.org](https://nodejs.org) (LTS-Installer) | Paketverwaltung oder [nodejs.org](https://nodejs.org) |
-| **xmllint** (XSD-Prüfung) | vorinstalliert; sonst `xcode-select --install` | libxml2-Binärpaket für Windows; Ordner mit `xmllint.exe` in den Systempfad aufnehmen **oder** Umgebungsvariable `XMLLINT_PATH` auf `…\xmllint.exe` setzen | Debian/Ubuntu: `sudo apt install libxml2-utils` · Fedora: `sudo dnf install libxml2` |
+| **xmllint** (XSD-Prüfung, libxml2 **2.9.10 oder neuer**) | vorinstalliert; sonst `xcode-select --install` | MSYS2-Pakete `mingw-w64-ucrt-x86_64-libxml2`, `-libiconv` und `-zlib` von [mirror.msys2.org](https://mirror.msys2.org/mingw/ucrt64/): `xmllint.exe` und alle DLLs in **einen** Ordner; diesen in den Systempfad aufnehmen **oder** Umgebungsvariable `XMLLINT_PATH` auf `…\xmllint.exe` setzen. Ältere Windows-Builds (z. B. 2.9.3) erkennen fehlerhafte Dateien nicht. | Debian/Ubuntu: `sudo apt install libxml2-utils` · Fedora: `sudo dnf install libxml2` |
 
 Fehlt etwas, meldet das Startskript, was zu tun ist — es installiert nichts selbst.
 
@@ -52,7 +52,7 @@ Neuen Projektstand in den Ordner übernehmen (ZIP entpacken bzw. `git pull`) und
 | Fehler beim Bauen / Anwendung startet nicht | Neu bauen: `python3 scripts/start.py --neu-bauen` (Windows: `py -3 scripts\start.py --neu-bauen`). Details stehen in `start.log` im Projektordner. |
 | „Für den ersten Start ist eine Internetverbindung nötig" | Mit dem Internet verbinden und erneut starten. |
 | Browser öffnet sich nicht | Adresse aus dem Startfenster (http://localhost:8877) manuell im Browser öffnen. |
-| „XSD-Prüfung nicht verfügbar" in der Anwendung | xmllint prüfen (siehe Voraussetzungen), Anwendung neu starten. |
+| „XSD-Prüfung nicht verfügbar" in der Anwendung | xmllint prüfen (siehe Voraussetzungen), Anwendung neu starten. Bei „Die Prüffunktion hat unerwartet geantwortet": `xmllint --version` aufrufen — ist die Version älter als 2.9.10, xmllint ersetzen (das Startskript warnt dann auch beim Start). Details in `start.log` (Zeilen mit `[xsd-pruefung]`). |
 
 ## Optionen des Startskripts
 
