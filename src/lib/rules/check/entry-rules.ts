@@ -170,14 +170,50 @@ export const checkSnsTechname = (candidates: Candidate[]) =>
 export const checkInfocodeInfoname = (candidates: Candidate[]) =>
   checkConsistency(candidates, "I", (f) => f.incode + f.incodev, "infoname", (f) => `Infocode ${f.incode}${f.incodev}`)
 
-/** Gruppen A, B, C, D, E, I zusammen */
+/** Gelöschter Eintrag: Eintragstyp genau `d` (Kleinschreibung; `D` ist nach Regel A ungültig) — PROJ-8 Refinement 2026-11-30 */
+export const isDeletedEntry = (c: Candidate) => c.fields.dmentryType === "d"
+
+/** Aufteilung in „zu prüfen“ und „gelöscht“ — gelöschte Einträge sind bei D, E, I auch keine Vergleichspartner */
+export function splitDeleted(candidates: Candidate[]): { checked: Candidate[]; deleted: Candidate[] } {
+  const checked: Candidate[] = []
+  const deleted: Candidate[] = []
+  for (const c of candidates) (isDeletedEntry(c) ? deleted : checked).push(c)
+  return { checked, deleted }
+}
+
+/** Quelle des Sammelhinweises: Check-in prüft A/B weiterhin, REPLY und Werkzeug nicht */
+export type DeletedHintSource = "checkin" | "reply" | "werkzeug"
+
+export function deletedNotCheckedMessage(count: number, source: DeletedHintSource): string {
+  const subject = count === 1 ? "1 Eintrag mit Eintragstyp d (gelöscht) wurde" : `${count} Einträge mit Eintragstyp d (gelöscht) wurden`
+  return source === "checkin"
+    ? `${subject} nicht auf MI, SNS/Benennung und Infocode/Infoname geprüft.`
+    : `${subject} nicht inhaltlich geprüft (Format, Pflichtfelder, MI, SNS/Benennung, Infocode/Infoname).`
+}
+
+/** Erkennt den Sammelhinweis — einziger Hinweis in Gruppe F (alle anderen F-Befunde sind Fehler) */
+export const isDeletedNotCheckedHint = (f: Finding) => f.severity === "hinweis" && f.group === "F"
+
+/** Sammelhinweis (kein Fehler) zu nicht geprüften `d`-Einträgen — nur bei mindestens einem */
+export function deletedNotCheckedHint(deleted: Candidate[], source: DeletedHintSource): Finding[] {
+  if (deleted.length === 0) return []
+  return [{ severity: "hinweis", group: "F", message: deletedNotCheckedMessage(deleted.length, source) }]
+}
+
+/**
+ * Gruppen A, B, C, D, E, I zusammen. Einträge mit Eintragstyp `d` (Refinement 2026-11-30): C immer; A/B nur beim Check-in
+ * (gespeicherte Einträge gehen in den nächsten SEND und müssen das Schema bestehen); D, E, I nie — auch nicht als Vergleichspartner.
+ */
 export function checkCommon(candidates: Candidate[], source: "checkin" | "reply", systemModelic: string): Finding[] {
+  const { checked, deleted } = splitDeleted(candidates)
+  const formatAndMandatory = source === "checkin" ? candidates : checked
   return [
-    ...checkFormats(candidates),
-    ...checkMandatory(candidates, source),
+    ...checkFormats(formatAndMandatory),
+    ...checkMandatory(formatAndMandatory, source),
     ...checkUniqueDmc(candidates),
-    ...checkModelic(candidates, systemModelic),
-    ...checkSnsTechname(candidates),
-    ...checkInfocodeInfoname(candidates),
+    ...checkModelic(checked, systemModelic),
+    ...checkSnsTechname(checked),
+    ...checkInfocodeInfoname(checked),
+    ...deletedNotCheckedHint(deleted, source),
   ]
 }

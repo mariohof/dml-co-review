@@ -6,6 +6,7 @@ import { formatDmc } from "@/lib/dmrl/entries"
 import { writeEntriesCsv } from "@/lib/files/csv-writer"
 import { answerDeviations, answerTakeoverBlockers, checkinSummary, runCheckinCheck, type CheckinContext } from "./checkin"
 import { readCheckinCsv } from "./csv-reader"
+import { isDeletedNotCheckedHint } from "./entry-rules"
 import { errorCount } from "./types"
 
 const demo = buildDemoDataset()
@@ -21,7 +22,7 @@ function vehicleCsv(change?: (rows: EntrySnapshot[]) => EntrySnapshot[]) {
   return writeEntriesCsv(change ? change(structuredClone(vehicle)) : vehicle)
 }
 
-const messages = (csv: string, context = vehicleContext) => runCheckinCheck(csv, context).report.findings.map((f) => `${f.group}: ${f.message}`)
+const messages = (csv: string, context = vehicleContext) => runCheckinCheck(csv, context).report.findings.filter((f) => !isDeletedNotCheckedHint(f)).map((f) => `${f.group}: ${f.message}`)
 
 describe("Gruppe S — Dateistruktur", () => {
   it("akzeptiert die Kopfzeile in fester Reihenfolge (mit BOM)", () => {
@@ -63,7 +64,7 @@ describe("Unveränderter Check-in (Demo)", () => {
   ])("%s: fehlerfrei, alle Einträge unverändert", (_name, dmrlId, modelic) => {
     const snapshot = snapshotOf(dmrlId)
     const result = runCheckinCheck(writeEntriesCsv(snapshot), { systemModelic: modelic, snapshot })
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     expect(result.summary).toMatchObject({ geprueft: snapshot.length, neu: 0, geaendert: 0, unveraendert: snapshot.length })
   })
 })

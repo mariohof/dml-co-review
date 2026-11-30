@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { strFromU8, unzipSync } from "fflate"
 import { describe, expect, it, vi } from "vitest"
+import { isDeletedNotCheckedHint } from "@/lib/rules/check/entry-rules"
 
 import { DEMO_FILES } from "@/lib/data/demo-data"
 import { DEMO_XML_FILES } from "@/lib/data/demo-xml.generated"
@@ -79,7 +80,7 @@ describe("PROJ-20 QA", () => {
 
   it("Regel D (MI des Systems) und Regel F/K laufen im Werkzeug nicht", () => {
     const result = checkXmlText("x.xml", "2.3", SEND.replace(/<dmentry type="n">/g, '<dmentry type="">'), VALID)
-    expect(result.report.findings.filter((f) => ["F", "K"].includes(f.group))).toEqual([])
+    expect(result.report.findings.filter((f) => f.severity === "fehler" && ["F", "K"].includes(f.group))).toEqual([])
     expect(result.report.findings.filter((f) => f.group === "D")).toEqual([])
   })
 
@@ -95,17 +96,17 @@ describe("PROJ-20 QA", () => {
   it("Ausgabedaten: Hinweis zählt nur ergänzte Einträge; vollständige Einträge zählen nicht (Refinement 2)", () => {
     let n = 0
     // nur bei den ersten 3 Einträgen Ausgabedaten ergänzen
-    const xml = DEMO_XML_FILES[DEMO_FILES.send2].replace(/<\/dmtitle>/g, (m) =>
+    const xml = DEMO_XML_FILES[DEMO_FILES.send2].replace(/<dmentry type="n">[\s\S]*?<\/dmtitle>/g, (m) =>
       ++n <= 3 ? `${m}<issno issno="001" type="new"></issno><issdate day="01" month="02" year="2027"></issdate>` : m
     )
     const now = new Date(2027, 2, 5)
     const result = checkXmlText("x.xml", "2.3", xml, VALID, now)
-    expect(result.report.findings).toEqual([{ severity: "hinweis", group: "B", message: issueDataFilled(result.candidates.length - 3, toCheckDate(now)) }])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([{ severity: "hinweis", group: "B", message: issueDataFilled(result.candidates.length - 3, toCheckDate(now)) }])
     expect(issueDataMissing(1)).toContain("beim Check-in sind sie Pflicht")
   })
 
   it("Ausgabedaten: Formatfehler bleiben Fehler (z. B. Ausgabenummer ‚1‘, Ausgabetyp ungültig, ungültiges Datum)", () => {
-    const xml = DEMO_XML_FILES[DEMO_FILES.send2].replace(/<\/dmtitle>/, '</dmtitle><issno issno="1" type="neu"></issno><issdate day="31" month="02" year="2027"></issdate>')
+    const xml = DEMO_XML_FILES[DEMO_FILES.send2].replace(/(<dmentry type="n">[\s\S]*?<\/dmtitle>)/, '$1<issno issno="1" type="neu"></issno><issdate day="31" month="02" year="2027"></issdate>')
     const result = checkXmlText("x.xml", "2.3", xml, VALID)
     const errors = result.report.findings.filter((f) => f.severity === "fehler")
     expect(errors.map((f) => f.field).sort()).toEqual(["day", "issno", "type"])
@@ -113,9 +114,9 @@ describe("PROJ-20 QA", () => {
   })
 
   it("Ausgabedaten: nur Ausgabenummer ohne Datum ist kein Fehler; nur Tag ohne Monat/Jahr ist ein Fehler", () => {
-    const onlyIssno = DEMO_XML_FILES[DEMO_FILES.send2].replace(/<\/dmtitle>/, '</dmtitle><issno issno="002" type="changed"></issno>')
+    const onlyIssno = DEMO_XML_FILES[DEMO_FILES.send2].replace(/(<dmentry type="n">[\s\S]*?<\/dmtitle>)/, '$1<issno issno="002" type="changed"></issno>')
     expect(errorCount(checkXmlText("x.xml", "2.3", onlyIssno, VALID).report)).toBe(0)
-    const onlyDay = DEMO_XML_FILES[DEMO_FILES.send2].replace(/<\/dmtitle>/, '</dmtitle><issdate day="05" month="" year=""></issdate>')
+    const onlyDay = DEMO_XML_FILES[DEMO_FILES.send2].replace(/(<dmentry type="n">[\s\S]*?<\/dmtitle>)/, '$1<issdate day="05" month="" year=""></issdate>')
     const findings = checkXmlText("x.xml", "2.3", onlyDay, VALID).report.findings.filter((f) => f.severity === "fehler")
     expect(findings).toHaveLength(1)
     expect(findings[0].message).toContain("Ausgabedatum ist unvollständig")
@@ -152,7 +153,7 @@ describe("PROJ-20 QA", () => {
     if (!outcome.ok) return
     expect(outcome.result.xsd).toBe("nicht_durchgefuehrt")
     expect(outcome.result.xlsx).not.toBeNull()
-    expect(outcome.result.report.findings.map((f) => f.severity)).toEqual(["hinweis", "hinweis"])
+    expect(outcome.result.report.findings.map((f) => f.severity)).toEqual(["hinweis", "hinweis", "hinweis"]) // + d-Einträge nicht geprüft (Refinement 2026-11-30)
   })
 })
 
@@ -179,7 +180,7 @@ describe("PROJ-20 QA Refinement 2: Ausgabedaten ergänzen", () => {
   })
 
   it("nur Ausgabetyp ohne Ausgabenummer: keine Ergänzung, Sammelhinweis", () => {
-    const xml = SEND_RAW.replace(/<\/dmtitle>/, '</dmtitle><issno issno="" type="changed"></issno>')
+    const xml = SEND_RAW.replace(/(<dmentry type="n">[\s\S]*?<\/dmtitle>)/, '$1<issno issno="" type="changed"></issno>')
     const result = checkXmlText("x.xml", "2.3", xml, VALID, NOW)
     expect(result.filledEntries).toBe(result.candidates.length - 1)
     expect(result.report.findings.map((f) => f.message)).toContain(issueDataMissing(1))
@@ -187,7 +188,7 @@ describe("PROJ-20 QA Refinement 2: Ausgabedaten ergänzen", () => {
   })
 
   it("Ausgabenummer nur aus Leerzeichen gilt nicht als fehlend: wird nicht ersetzt, Formatfehler (Regel A)", () => {
-    const xml = SEND_RAW.replace(/<\/dmtitle>/, '</dmtitle><issno issno=" " type=""></issno>')
+    const xml = SEND_RAW.replace(/(<dmentry type="n">[\s\S]*?<\/dmtitle>)/, '$1<issno issno=" " type=""></issno>')
     const result = checkXmlText("x.xml", "2.3", xml, VALID, NOW)
     // Refinement 3: Auslöser ist der leere Ausgabetyp → Eintrag wird ergänzt, die Ausgabenummer bleibt
     expect(result.filledEntries).toBe(result.candidates.length)

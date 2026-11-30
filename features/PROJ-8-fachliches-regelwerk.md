@@ -1,6 +1,6 @@
 # PROJ-8: Fachliches Regelwerk
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-11-12
 **Last Updated:** 2026-11-30
 
@@ -529,6 +529,12 @@ _Stand 2026-11-13 — `/frontend PROJ-8`_
 - Unverändert und schon passend: Format A und das Auffüllen führender Nullen greifen nur bei gefüllten Werten; die XML-Schreiber (2.3 und 4.x) lassen ein leeres `security` weg.
 - `OPTIONAL_IN_REPLY` bleibt auf die Ausgabedaten beschränkt, weil das Werkzeug damit den Hinweis „Ausgabedaten fehlen“ bildet.
 - Tests: Check-in mit leerem `security` ergibt keinen Fehler und zählt als Änderung. REPLY ohne `security` je Eintrag ist ohne Befund, `02` statt `01` ergibt einen G-Fehler. Das 6.0-Beispiel im Werkzeug meldet nur noch E/I-Fehler, Unit- und E2E-Test (PROJ-22) sind angepasst. Ergebnis: Vitest 747 bestanden (1 übersprungen). Playwright: im ersten Lauf 1 von 169 fehlgeschlagen; das hat sich in einem zweiten vollständigen Lauf nicht wiederholt (169 bestanden), vermutlich Timing im Parallelbetrieb.
+
+**Refinement 2026-11-30 — Einträge mit Eintragstyp `d`** (umgesetzt am selben Tag, `/frontend`)
+- `entry-rules.ts`: neu `isDeletedEntry` (Eintragstyp genau `d`), `splitDeleted` (Aufteilung „zu prüfen“ / „gelöscht“), `deletedNotCheckedHint` / `deletedNotCheckedMessage` (Sammelhinweis Gruppe F, Einzahl/Mehrzahl, Text je Quelle) und `isDeletedNotCheckedHint` (erkennt den Hinweis; einziger Hinweis in Gruppe F). `checkCommon`: A/B beim Check-in über alle Einträge, beim REPLY nur über Einträge ohne `d`; C über alle; D, E, I nur über Einträge ohne `d`. Die einzelnen Regeln sind unverändert.
+- Check-in (`checkin.ts`) und REPLY (`reply.ts`) unverändert — sie nutzen `checkCommon`. F, K, G, H laufen weiter über alle Einträge. Die Dialoge zeigen Hinweise bereits an und blockieren nur bei Fehlern.
+- Werkzeug: siehe PROJ-20, Implementierungsnotizen Refinement 2026-11-30.
+- Tests: neu `src/lib/rules/check/deleted-entries.test.ts` (21 Tests: Check-in, REPLY, Werkzeug je Akzeptanzkriterium, inkl. Check-in der Werkzeug-Excel). Bestehende Tests, die einen ganz leeren Bericht erwarteten, filtern den neuen Hinweis (Demo-PHUNGUN hat 11 `d`-Einträge) bzw. erwarten ihn ausdrücklich. `qa-proj7-10.test.ts`: Formattest `security = 1` im REPLY verändert jetzt den ersten `n`-Eintrag, weil `d`-Einträge im REPLY nicht mehr auf Format geprüft werden. Ergebnis: Vitest 799 bestanden (1 übersprungen), Playwright 176/176 bestanden.
 
 ## QA Test Results
 

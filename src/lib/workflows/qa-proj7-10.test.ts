@@ -36,8 +36,8 @@ function csvFromLock(data: Dataset, id: string, change: (rows: EntrySnapshot[]) 
 describe("PROJ-8 — Regeln", () => {
   it("REPLY: security = 1 ist ein Formatfehler (kein Auffüllen beim REPLY)", () => {
     const demo = buildDemoDataset()
-    // erster Eintrag: security 01 → 1
-    const xml = demoReply.replace(/(<dmentry[^>]*>[\s\S]*?)<security class="01"\/>/, '$1<security class="1"/>')
+    // erster Eintrag mit Eintragstyp n: security 01 → 1 (Einträge mit d prüft der REPLY nicht auf Format, PROJ-8 Refinement 2026-11-30)
+    const xml = demoReply.replace(/(<dmentry type="n">[\s\S]*?)<security class="01"\/>/, '$1<security class="1"/>')
     const findings = runReplyCheck(xml, replyContext(demo, dmrl(demo, DEMO_IDS.dmrlPhungun))).report.findings
     expect(findings).toContainEqual(expect.objectContaining({ severity: "fehler", group: "A", field: "security" }))
   })

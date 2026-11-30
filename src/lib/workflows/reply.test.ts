@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { isDeletedNotCheckedHint } from "@/lib/rules/check/entry-rules"
 
 import { buildDemoDataset, DEMO_FILES, DEMO_IDS } from "@/lib/data/demo-data"
 import { DEMO_XML_FILES } from "@/lib/data/demo-xml.generated"
@@ -82,7 +83,7 @@ describe("Prüfung im Demo-Stand", () => {
   it("Demo-REPLY auf SEND 00002-2026: fehlerfrei, 30 freigegeben / 2 zu überarbeiten, künftig in Bearbeitung", () => {
     const demo = buildDemoDataset()
     const result = checkReplyFile(demo, dmrl(demo, DEMO_IDS.dmrlPhungun), demoReply)
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     const outcome = replyOutcome(demo, DEMO_IDS.dmrlPhungun, result)
     expect(outcome).toMatchObject({ approved: 30, rework: 2, futureStatus: "in_bearbeitung" })
     expect(outcome.rejected).toHaveLength(2)
@@ -91,7 +92,7 @@ describe("Prüfung im Demo-Stand", () => {
 
   it("Beispieldatei 02 (REPLY auf SEND 00001) wird abgelehnt: falscher Bezug und Duplikat", () => {
     const demo = buildDemoDataset()
-    const messages = checkReplyFile(demo, dmrl(demo, DEMO_IDS.dmrlPhungun), DEMO_XML_FILES[DEMO_FILES.reply1]).report.findings.map((f) => f.message)
+    const messages = checkReplyFile(demo, dmrl(demo, DEMO_IDS.dmrlPhungun), DEMO_XML_FILES[DEMO_FILES.reply1]).report.findings.filter((f) => !isDeletedNotCheckedHint(f)).map((f) => f.message)
     expect(messages).toContain("REPLY bezieht sich nicht auf den letzten SEND 00002-2026.")
     expect(messages).toContain("REPLY wurde bereits importiert.")
   })
@@ -222,7 +223,7 @@ describe("Vollständiger Zyklus 4.2: SEND → REPLY", () => {
     )
     const data = sent.data
     const result = checkReplyFile(data, dmrl(data, DEMO_IDS.dmrlVehicle), replyXml)
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     const done = executeReplyImport(data, DEMO_IDS.dmrlVehicle, user(data, DEMO_IDS.editorBen), {
       fileName: "DML-GTFDEMO-C1234-C-2026-00001_001-00.XML",
       text: replyXml,
@@ -264,7 +265,7 @@ describe("Vollständiger Zyklus 6.0: SEND → REPLY (BIKE60)", () => {
     expect(prepared.xml).toMatch(/<dmCode modelIdentCode="S1000D" systemDiffCode="H" systemCode="04"/)
     expect(prepared.fileName).toBe(`DML-S1000DBIKE-B6865-C-${AT.slice(0, 4)}-00001_001-00.XML`)
     const result = checkReplyFile(data, dmrl(data, DEMO_IDS.dmrlBike), replyXml)
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     const done = executeReplyImport(data, DEMO_IDS.dmrlBike, user(data, DEMO_IDS.editorAnna), {
       fileName: "DML-S1000DBIKE-C1234-C-2026-00001_001-00.XML",
       text: replyXml,
@@ -280,7 +281,7 @@ describe("Vollständiger Zyklus 6.0: SEND → REPLY (BIKE60)", () => {
     const { data, replyXml } = await bikeCycle()
     const as50 = replyXml.replace("S1000D_6/xml_schema_flat", "S1000D_5-0/xml_schema_flat")
     const result = checkReplyFile(data, dmrl(data, DEMO_IDS.dmrlBike), as50)
-    expect(result.report.findings).toEqual([
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([
       {
         severity: "hinweis",
         group: "XSD",

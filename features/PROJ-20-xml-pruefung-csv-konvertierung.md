@@ -1,6 +1,6 @@
 # PROJ-20: XML-Prüfung & Excel-Konvertierung
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-11-14
 **Last Updated:** 2026-11-30
 
@@ -706,6 +706,13 @@ Gemeinsamer Teil (Aufteilung „zu prüfen“ / „gelöscht“, Sammelhinweis):
   - `qa-proj9-10-info.test.ts`: Die Werkzeug-Excel leert die gespeicherten Informationsfelder (Zusammenfassung „Informationsfelder … aktualisiert“). Eine ältere 28-Spalten-CSV erhält sie weiterhin.
   - E2E (`PROJ-20-*.spec.ts`): Download `.xlsx`, Inhalt über `checkOutXlsxToCsv`, Check-in mit der .xlsx. Der Test zu BUG-QA13-1 ist umgedreht: 37 Spalten, Dauerhinweis, `orig` nach dem Check-in leer.
   - Ergebnis: Unit 764/764 grün, betroffene E2E 44/44 grün (PROJ-20, PROJ-22, BUG-QA1-1).
+
+### Implementierungsnotizen Refinement 2026-11-30 (Frontend) — Einträge mit Eintragstyp `d`
+- `xml-check.ts`: Aufteilung über `splitDeleted` (PROJ-8). A, B, „MI einheitlich“ (und damit der Datei-MI der Zusammenfassung), E und I nur über Einträge ohne `d`; C über alle. Sammelhinweis „… nicht inhaltlich geprüft …“ (Gruppe F).
+- Zweiter Hinweis `deletedCheckinDeviationHint` (Gruppe B): prüft die `d`-Einträge der Excel-Daten nach Ergänzung der Ausgabedaten mit A und B des Check-ins, nach dem Auffüllen führender Nullen wie beim Check-in (`padLeadingZeros`). So zählen ergänzte Ausgabedaten und etwa `security` = `1` nicht als Abweichung.
+- `checkIssueDataHint`: „Ausgabedaten ergänzt“ zählt weiter alle Einträge (auch `d`). „… fehlen … beim Check-in Pflicht“ zählt nur Einträge ohne `d`; `d`-Einträge erfasst der zweite Hinweis. So wird kein Eintrag doppelt gezählt.
+- Seite, Excel-Schreiber und Dateiname unverändert.
+- Tests: Unit-Tests, die den ersten Eintrag der Demo-SEND veränderten (ein `d`-Eintrag), verändern jetzt den ersten `n`-Eintrag. Erwartete Hinweislisten und -zahlen enthalten den neuen Hinweis („0 Fehler, 2 Hinweise“ in Komponente und E2E). Neu: `tests/PROJ-8-20-geloeschte-eintraege.spec.ts` (Konflikt nur im `d`-Eintrag → keine Fehler und Sammelhinweis; derselbe Konflikt mit `n` → Fehler E/I).
 
 ### Bugfix BUG-QA1-1 (2026-11-15) — UTF-16-Dateien
 - `declaredEncoding` (`src/lib/workflows/reply.ts`) erkennt UTF-16 jetzt am BOM (`FF FE` / `FE FF`) oder — ohne BOM — am Bytemuster von „<?“ (Little/Big Endian); sonst wie bisher die XML-Deklaration (Standard UTF-8). Gemeinsamer Baustein für REPLY-Import (PROJ-13) und „XML prüfen“ (PROJ-20).

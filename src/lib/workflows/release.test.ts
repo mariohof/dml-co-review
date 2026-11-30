@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { isDeletedNotCheckedHint } from "@/lib/rules/check/entry-rules"
 
 import { buildDemoDataset, DEMO_IDS } from "@/lib/data/demo-data"
 import { readDml } from "@/lib/data/dml-reader"
@@ -31,7 +32,7 @@ const ok = <T,>(result: { ok: true; data: T } | { ok: false; message: string }):
 
 function importReply(data: Dataset, text: string, at: string, dmrlId: string = DEMO_IDS.dmrlPhungun, userId: string = DEMO_IDS.editorAnna) {
   const result = checkReplyFile(data, dmrl(data, dmrlId), text)
-  if (result.report.findings.length) throw new Error(result.report.findings.map((f) => f.message).join("; "))
+  if (result.report.findings.filter((f) => !isDeletedNotCheckedHint(f)).length) throw new Error(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f)).map((f) => f.message).join("; "))
   return ok(executeReplyImport(data, dmrlId, user(data, userId), { fileName: "reply.XML", text, result, sendArchiveId: latestSend(data, dmrlId)!.id }, at))
 }
 
@@ -40,7 +41,7 @@ function checkOutIn(data: Dataset, at: string, change?: (rows: EntrySnapshot[]) 
   const out = ok(executeCheckOut(data, DEMO_IDS.dmrlPhungun, user(data, userId), at))
   const rows = structuredClone(dmrl(out).lock!.entries)
   const result = checkCheckinFile(out, dmrl(out), writeEntriesCsv(change ? change(rows) : rows))
-  if (result.report.findings.some((f) => f.severity === "fehler")) throw new Error(JSON.stringify(result.report.findings))
+  if (result.report.findings.filter((f) => !isDeletedNotCheckedHint(f)).some((f) => f.severity === "fehler")) throw new Error(JSON.stringify(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))))
   return ok(executeCheckIn(out, DEMO_IDS.dmrlPhungun, user(out, userId), result, at))
 }
 

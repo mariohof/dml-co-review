@@ -128,7 +128,7 @@ test("Ausgabedaten fehlen (Demo-REPLY): keine Fehler, Hinweis „ergänzt“, Ex
   await startAs(page, "Ben Bearbeiter")
   await openTool(page)
   await checkFile(page, REPLY)
-  await expect(page.getByText("0 Fehler, 1 Hinweis")).toBeVisible()
+  await expect(page.getByText("0 Fehler, 2 Hinweise")).toBeVisible()
   await expect(page.getByText(/Bei 32 Einträgen fehlten Ausgabedaten — in der Excel-Datei ergänzt/).first()).toBeVisible()
   await expect(page.getByText(/ein Check-in wird abgewiesen/)).toHaveCount(0)
   const downloadPromise = page.waitForEvent("download")
@@ -156,7 +156,7 @@ test("Server läuft nicht: Ursache mit Anweisung; „Erneut prüfen“ prüft vo
   await page.unroute("**/api/xsd-pruefung**")
   await alert.getByRole("button", { name: "Erneut prüfen" }).click()
   await expect(page.getByText("XSD-Prüfung nicht durchgeführt")).toHaveCount(0)
-  await expect(page.getByText("0 Fehler, 1 Hinweis")).toBeVisible()
+  await expect(page.getByText("0 Fehler, 2 Hinweise")).toBeVisible()
 })
 
 test("Zugriff abgelehnt (Serverfunktion antwortet 403): Anweisung mit localhost und Port", async ({ page }) => {

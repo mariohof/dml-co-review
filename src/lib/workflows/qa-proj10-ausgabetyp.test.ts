@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { isDeletedNotCheckedHint } from "@/lib/rules/check/entry-rules"
 
 import { buildDemoDataset, DEMO_IDS } from "@/lib/data/demo-data"
 import { writeDml } from "@/lib/data/dml-writer"
@@ -48,7 +49,7 @@ describe("Red Team — Eingaben, die die Typ-Regel umgehen oder stören könnten
       rows[0].fields.dmentryType = entryType
       const run = () => runCheckinCheck(writeEntriesCsv(rows), context)
       expect(run).not.toThrow()
-      const findings = run().report.findings
+      const findings = run().report.findings.filter((f) => !isDeletedNotCheckedHint(f))
       expect(findings.some((f) => f.group === "A" && f.field === "dmentryType")).toBe(true)
       expect(findings.some((f) => f.field === "type")).toBe(false)
     },
@@ -62,7 +63,7 @@ describe("Red Team — Eingaben, die die Typ-Regel umgehen oder stören könnten
     const { snapshot, context } = vehicle()
     const csv = writeEntriesCsv(snapshot).replace(/\r\nn;(GTFDEMO;[^\r]*?);001;new;/, "\r\n d ;$1;001; deleted ;")
     expect(csv).toContain(" deleted ")
-    expect(runCheckinCheck(csv, context).report.findings).toEqual([])
+    expect(runCheckinCheck(csv, context).report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
   })
 
   it.each([
@@ -73,7 +74,7 @@ describe("Red Team — Eingaben, die die Typ-Regel umgehen oder stören könnten
     const { snapshot, context } = vehicle()
     const rows = structuredClone(snapshot)
     Object.assign(rows[0].fields, { dmentryType: entryType, type: issueType })
-    const findings = runCheckinCheck(writeEntriesCsv(rows), context).report.findings
+    const findings = runCheckinCheck(writeEntriesCsv(rows), context).report.findings.filter((f) => !isDeletedNotCheckedHint(f))
     expect(findings.every((f) => f.group === "A")).toBe(true)
     expect(findings).toHaveLength(1)
   })
@@ -81,7 +82,7 @@ describe("Red Team — Eingaben, die die Typ-Regel umgehen oder stören könnten
   it("viele Verstöße: jeder Eintrag wird einzeln gemeldet", () => {
     const { snapshot, context } = vehicle()
     const rows = structuredClone(snapshot).map((r) => ({ ...r, fields: { ...r.fields, dmentryType: "d" } }))
-    const findings = runCheckinCheck(writeEntriesCsv(rows), context).report.findings
+    const findings = runCheckinCheck(writeEntriesCsv(rows), context).report.findings.filter((f) => !isDeletedNotCheckedHint(f))
     expect(findings.filter((f) => f.field === "type")).toHaveLength(10)
     expect(new Set(findings.map((f) => f.line)).size).toBe(10)
   })
@@ -104,7 +105,7 @@ describe("Workflow — Check-out → Check-in mit der Typ-Regel", () => {
   it("PHUNGUN nach dem Demo-REPLY: ausgecheckte CSV unverändert einchecken ist fehlerfrei", () => {
     const data = phungunAfterReply()
     const result = checkCheckinFile(data, dmrl(data, DEMO_IDS.dmrlPhungun), csvFromLock(data, DEMO_IDS.dmrlPhungun))
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     expect(result.summary).toMatchObject({ geprueft: 32, neu: 0, geaendert: 0, unveraendert: 32 })
   })
 
@@ -115,7 +116,7 @@ describe("Workflow — Check-out → Check-in mit der Typ-Regel", () => {
       return rows
     })
     const result = checkCheckinFile(data, dmrl(data, DEMO_IDS.dmrlPhungun), csv)
-    expect(result.report.findings.map((f) => f.message)).toEqual(["Eintragstyp ‚d‘ verlangt DM-Ausgabetyp ‚deleted‘ — gefunden: ‚new‘"])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f)).map((f) => f.message)).toEqual(["Eintragstyp ‚d‘ verlangt DM-Ausgabetyp ‚deleted‘ — gefunden: ‚new‘"])
     const attempt = executeCheckIn(data, DEMO_IDS.dmrlPhungun, user(data, DEMO_IDS.editorAnna), result, AT)
     expect(attempt.ok).toBe(false)
     expect(dmrl(data, DEMO_IDS.dmrlPhungun).lock).not.toBeNull()
@@ -129,14 +130,14 @@ describe("Workflow — Check-out → Check-in mit der Typ-Regel", () => {
     }
     const data = phungunAfterReply(old)
     const result = checkCheckinFile(data, dmrl(data, DEMO_IDS.dmrlPhungun), csvFromLock(data, DEMO_IDS.dmrlPhungun))
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
   })
 
   it("alte Demo-Daten mit d + new bei einem Eintrag mit Eintragstyp: Fehler; Korrektur in der CSV → geändert, „in Bearbeitung“", () => {
     const { snapshot, context } = vehicle()
     const old = structuredClone(snapshot)
     Object.assign(old[0].fields, { dmentryType: "d", type: "new" })
-    expect(runCheckinCheck(writeEntriesCsv(old), { ...context, snapshot: old }).report.findings).toHaveLength(1)
+    expect(runCheckinCheck(writeEntriesCsv(old), { ...context, snapshot: old }).report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toHaveLength(1)
     const fixed = structuredClone(old)
     fixed[0].fields.type = "deleted"
     const result = runCheckinCheck(writeEntriesCsv(fixed), { ...context, snapshot: old })
@@ -162,7 +163,7 @@ const rows0Id = (data: Dataset) => dmrl(data, DEMO_IDS.dmrlVehicle).lock!.entrie
 describe("Nur beim Check-in — REPLY bleibt unberührt", () => {
   it("Demo-REPLY auf SEND 00002 besteht weiterhin die Prüfung (Einträge ohne Ausgabedaten)", () => {
     const demo = buildDemoDataset()
-    const findings = runReplyCheck(demoReply, replyContext(demo, dmrl(demo, DEMO_IDS.dmrlPhungun))).report.findings
+    const findings = runReplyCheck(demoReply, replyContext(demo, dmrl(demo, DEMO_IDS.dmrlPhungun))).report.findings.filter((f) => !isDeletedNotCheckedHint(f))
     expect(findings.filter((f) => f.severity === "fehler")).toEqual([])
   })
 
@@ -170,7 +171,7 @@ describe("Nur beim Check-in — REPLY bleibt unberührt", () => {
     const demo = buildDemoDataset()
     const xml = demoReply.replace(/(<dmentry[^>]*type="d"[^>]*>[\s\S]*?<\/dmtitle>)/, '$1<issno issno="001" type="new"/>')
     expect(xml).not.toBe(demoReply)
-    const findings = runReplyCheck(xml, replyContext(demo, dmrl(demo, DEMO_IDS.dmrlPhungun))).report.findings
+    const findings = runReplyCheck(xml, replyContext(demo, dmrl(demo, DEMO_IDS.dmrlPhungun))).report.findings.filter((f) => !isDeletedNotCheckedHint(f))
     expect(findings.some((f) => f.message.includes("verlangt DM-Ausgabetyp"))).toBe(false)
     expect(findings.some((f) => f.group === "G")).toBe(true)
   })
@@ -216,7 +217,7 @@ describe("QA-Lauf 9 — Bestätigung BUG-QA7-1: Objekt-Eigenschaftsnamen in alle
   it.each(PROTO_KEYS)("Eintragstyp ‚%s‘ in allen Zeilen: je Zeile ein Formatfehler A, keine Typ-Meldung", (key) => {
     const { snapshot, context } = vehicle()
     const rows = structuredClone(snapshot).map((r) => ({ ...r, fields: { ...r.fields, dmentryType: key } }))
-    const findings = runCheckinCheck(writeEntriesCsv(rows), context).report.findings
+    const findings = runCheckinCheck(writeEntriesCsv(rows), context).report.findings.filter((f) => !isDeletedNotCheckedHint(f))
     expect(findings.filter((f) => f.group === "A" && f.field === "dmentryType")).toHaveLength(rows.length)
     expect(findings.some((f) => f.field === "type")).toBe(false)
   })

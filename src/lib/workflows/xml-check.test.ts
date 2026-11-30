@@ -6,6 +6,7 @@ import { DEMO_FILES } from "@/lib/data/demo-data"
 import { DEMO_XML_FILES } from "@/lib/data/demo-xml.generated"
 import { ENTRY_FILE_COLUMNS } from "@/lib/data/schema"
 import { runCheckinCheck } from "@/lib/rules/check/checkin"
+import { deletedNotCheckedMessage, isDeletedEntry, isDeletedNotCheckedHint } from "@/lib/rules/check/entry-rules"
 import { errorCount, hintCount } from "@/lib/rules/check/types"
 import type { XsdResult } from "@/lib/xsd/types"
 import {
@@ -124,22 +125,26 @@ describe("checkXmlText — gültige Datei", () => {
   it("SEND ohne Ausgabedaten: keine Pflichtfeld-Fehler, ein Hinweis „ergänzt“, CSV mit allen Einträgen (Refinement 2)", () => {
     const result = checkXmlText("send.XML", "2.3", DEMO_SEND, VALID, NOW)
     expect(errorCount(result.report)).toBe(0)
-    expect(result.report.findings).toEqual([{ severity: "hinweis", group: "B", message: issueDataFilled(result.candidates.length, toCheckDate(NOW)) }])
+    expect(result.report.findings).toEqual([
+      { severity: "hinweis", group: "B", message: issueDataFilled(result.candidates.length, toCheckDate(NOW)) },
+      // Refinement 2026-11-30: d-Einträge nicht inhaltlich geprüft
+      { severity: "hinweis", group: "F", message: deletedNotCheckedMessage(result.candidates.filter(isDeletedEntry).length, "werkzeug") },
+    ])
     expect(result.filledEntries).toBe(result.candidates.length)
     expect(toolXlsxRows(result.xlsx!)).toHaveLength(result.candidates.length + 1)
   })
 
   it("Ausgabedaten teilweise: kein Fehler für fehlende Ausgabenummer, aber unvollständiges Datum ist ein Fehler", () => {
     const xml = withIssueData(DEMO_SEND)
-      .replace(/<issno issno="001" type="\w+"><\/issno>/, "")
-      .replace(/<issdate day="01" month="02" year="2027"><\/issdate>/, '<issdate day="" month="" year="2027"></issdate>')
+      .replace(/(<dmentry type="n">[\s\S]*?)<issno issno="001" type="\w+"><\/issno>/, "$1")
+      .replace(/(<dmentry type="n">[\s\S]*?)<issdate day="01" month="02" year="2027"><\/issdate>/, '$1<issdate day="" month="" year="2027"></issdate>')
     const result = checkXmlText("send.XML", "2.3", xml, VALID)
     const errors = result.report.findings.filter((f) => f.severity === "fehler")
     expect(errors).toHaveLength(1)
     expect(errors[0]).toMatchObject({ group: "B", field: "day", message: expect.stringContaining("Ausgabedatum ist unvollständig") })
-    expect(hintCount(result.report)).toBe(1)
+    expect(hintCount(result.report)).toBe(2) // Ausgabedaten ergänzt + d-Einträge nicht geprüft (Refinement 2026-11-30)
     expect(result.filledEntries).toBe(1)
-    expect(checkXmlText("send.XML", "2.3", withIssueData(DEMO_SEND), VALID).report.findings).toEqual([])
+    expect(checkXmlText("send.XML", "2.3", withIssueData(DEMO_SEND), VALID).report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
   })
 
   it("Sammelhinweis: Einzahl", () => {
@@ -185,7 +190,7 @@ describe("Ausgabedaten ergänzen (Refinement 2, 2026-11-16)", () => {
 
   it("nur @issno ohne Ausgabetyp → ergänzt (Nummer bleibt); Ausgabetyp ohne Datum → Sammelhinweis; Mischfall → beide Hinweise", () => {
     let n = 0
-    const xml = DEMO_SEND.replace(/<\/dmtitle>/g, (m) =>
+    const xml = DEMO_SEND.replace(/<dmentry type="n">[\s\S]*?<\/dmtitle>/g, (m) =>
       ++n === 1 ? `${m}<issno issno="002" type=""></issno>` : n === 2 ? `${m}<issno issno="003" type="changed"></issno>` : m
     )
     const result = checkXmlText("send.XML", "2.3", xml, VALID, NOW)
@@ -194,6 +199,7 @@ describe("Ausgabedaten ergänzen (Refinement 2, 2026-11-16)", () => {
     expect(result.report.findings).toEqual([
       { severity: "hinweis", group: "B", message: issueDataFilled(total - 1, date) },
       { severity: "hinweis", group: "B", message: issueDataMissing(1) },
+      { severity: "hinweis", group: "F", message: deletedNotCheckedMessage(result.candidates.filter(isDeletedEntry).length, "werkzeug") },
     ])
     const rows = csvRows(result.xlsx!)
     const kept = rows.find((r) => r.fields.issno === "002")!.fields
@@ -202,7 +208,7 @@ describe("Ausgabedaten ergänzen (Refinement 2, 2026-11-16)", () => {
   })
 
   it("unvollständiges Datum ohne issno: issno/type ergänzt, Datum nicht, Fehler bleibt", () => {
-    const xml = DEMO_SEND.replace(/<\/dmtitle>/, '</dmtitle><issdate day="" month="" year="2027"></issdate>')
+    const xml = DEMO_SEND.replace(/(<dmentry type="n">[\s\S]*?<\/dmtitle>)/, '$1<issdate day="" month="" year="2027"></issdate>')
     const result = checkXmlText("send.XML", "2.3", xml, VALID, NOW)
     expect(result.report.findings.filter((f) => f.severity === "fehler").map((f) => f.message)).toEqual([expect.stringContaining("Ausgabedatum ist unvollständig")])
     const row = csvRows(result.xlsx!).find((r) => r.fields.year === "2027" && r.fields.day === "")!
@@ -241,7 +247,7 @@ describe("Ausgabedaten ergänzen (Refinement 2, 2026-11-16)", () => {
 
   it("Ausgabetyp vorhanden, Ausgabenummer oder Datum fehlen: keine Ergänzung, Sammelhinweis zählt den Eintrag", () => {
     let n = 0
-    const xml = DEMO_SEND.replace(/<\/dmtitle>/g, (m) =>
+    const xml = DEMO_SEND.replace(/<dmentry type="n">[\s\S]*?<\/dmtitle>/g, (m) =>
       ++n === 1 ? `${m}<issno issno="" type="deleted"></issno><issdate day="01" month="01" year="2026"></issdate>` : n === 2 ? `${m}<issno issno="004" type="changed"></issno>` : m
     )
     const result = checkXmlText("send.XML", "2.3", xml, VALID, NOW)
@@ -320,7 +326,7 @@ describe("checkXmlText — Fehlerfälle", () => {
     const result = checkXmlText("x.xml", "2.3", SEND, { state: "nicht_verfuegbar", reason: "programm_fehlt" })
     expect(result.xsd).toBe("nicht_durchgefuehrt")
     expect(result.xsdUnavailableDetail).toBeTruthy()
-    expect(hintCount(result.report)).toBe(1)
+    expect(hintCount(result.report)).toBe(2) // + d-Einträge nicht geprüft (Refinement 2026-11-30)
     expect(result.report.findings[0].message).toContain(XSD_NOT_PERFORMED)
     expect(errorCount(result.report)).toBe(0)
     expect(result.xlsx).not.toBeNull()

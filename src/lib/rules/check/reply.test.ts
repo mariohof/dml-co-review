@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest"
 import { buildDemoDataset, DEMO_FILES, DEMO_IDS } from "@/lib/data/demo-data"
 import { DEMO_XML_FILES } from "@/lib/data/demo-xml.generated"
 import { parseDml23 } from "@/lib/data/dml-parser-2-3"
+import { isDeletedNotCheckedHint } from "./entry-rules"
 import { runReplyCheck, type ReplyContext } from "./reply"
 import { errorCount } from "./types"
 
@@ -25,12 +26,12 @@ const context: ReplyContext = {
   archivedReplies: demo.archive.filter((a) => a.direction === "reply" && a.dmrlId === DEMO_IDS.dmrlPhungun).map((a) => a.dmlc),
 }
 
-const messages = (xml: string, ctx: ReplyContext = context) => runReplyCheck(xml, ctx).report.findings.map((f) => `${f.group}: ${f.message}`)
+const messages = (xml: string, ctx: ReplyContext = context) => runReplyCheck(xml, ctx).report.findings.filter((f) => !isDeletedNotCheckedHint(f)).map((f) => `${f.group}: ${f.message}`)
 
 describe("REPLY-Prüfung", () => {
   it("Demo-REPLY auf SEND 00002-2026 ist fehlerfrei: 30 freigegeben, 2 zu überarbeiten", () => {
     const result = runReplyCheck(demoReply, context)
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     expect(result.summary).toEqual({ geprueft: 32, freigegeben: 30, zuUeberarbeiten: 2 })
   })
 
@@ -68,7 +69,7 @@ describe("REPLY-Prüfung", () => {
       const ownSeqnum = demoReply.replace(/(<dmlc>[\s\S]*?<seqnum>)00002(<\/seqnum>)/, "$100001$2")
       expect(ownSeqnum).not.toBe(demoReply)
       const result = runReplyCheck(ownSeqnum, { ...context, archivedReplies: [] })
-      expect(result.report.findings).toEqual([])
+      expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
       expect(result.parsed?.header.dmlc.seqnum).toBe("00001")
       expect(result.parsed?.header.dmlref?.dmlc.seqnum).toBe("00002")
     })
@@ -104,7 +105,7 @@ describe("REPLY-Prüfung", () => {
     const withoutEntrySecurity = demoReply.replace(/\s*<security class="01"\/>/g, (match) => (first ? ((first = false), match) : ""))
     expect(withoutEntrySecurity.match(/<security /g)).toHaveLength(1)
     const result = runReplyCheck(withoutEntrySecurity, context)
-    expect(result.report.findings).toEqual([])
+    expect(result.report.findings.filter((f) => !isDeletedNotCheckedHint(f))).toEqual([])
     expect(result.candidates.every((c) => c.fields.security === "")).toBe(true)
 
     let count = 0

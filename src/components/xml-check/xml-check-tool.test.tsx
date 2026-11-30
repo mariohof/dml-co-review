@@ -74,7 +74,9 @@ describe("XML prüfen (PROJ-20)", () => {
     expect(within(summary).getByText("DML-PHUNGUN-D0815-C-2026-00002")).toBeInTheDocument()
     expect(within(summary).getByText("PHUNGUN")).toBeInTheDocument()
     expect(within(summary).getByText("SEND")).toBeInTheDocument()
-    expect(screen.getByText("0 Fehler, 1 Hinweis")).toBeInTheDocument()
+    expect(screen.getByText("0 Fehler, 2 Hinweise")).toBeInTheDocument()
+    // Refinement 2026-11-30: 11 Einträge mit Eintragstyp d werden nicht inhaltlich geprüft
+    expect(screen.getAllByText(/11 Einträge mit Eintragstyp d \(gelöscht\) wurden nicht inhaltlich geprüft/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Einträgen fehlten Ausgabedaten — in der Excel-Datei ergänzt: Ausgabetyp aus dem Eintragstyp \(n → new, c → changed, d → deleted/).length).toBeGreaterThan(0)
     expect(screen.queryByText(/ein Check-in wird abgewiesen, bis sie behoben sind/)).not.toBeInTheDocument()
     // Dauerhinweis zu den leeren Informationsfeldern (Refinement 2026-11-26 (3))
@@ -206,7 +208,7 @@ describe("XML prüfen (PROJ-20)", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Erneut prüfen" }))
     })
-    expect(await screen.findByText("1 Fehler, 1 Hinweis")).toBeInTheDocument()
+    expect(await screen.findByText("1 Fehler, 2 Hinweise")).toBeInTheDocument()
     expect(screen.queryByText(/XSD-Prüfung nicht durchgeführt/)).not.toBeInTheDocument()
     expect(screen.getByText(/ein Check-in wird abgewiesen, bis sie behoben sind/)).toBeInTheDocument()
   })

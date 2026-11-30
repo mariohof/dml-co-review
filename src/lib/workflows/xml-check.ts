@@ -1,7 +1,18 @@
 import { DmlParseError, readDml, type ParsedDml } from "@/lib/data/dml-reader"
 import type { DmlCode, S1000dIssue } from "@/lib/data/schema"
 import { writeEntriesXlsx } from "@/lib/files/entries-xlsx"
-import { checkFormats, checkInfocodeInfoname, checkMandatory, checkSnsTechname, checkUniqueDmc, OPTIONAL_IN_REPLY } from "@/lib/rules/check/entry-rules"
+import {
+  checkFormats,
+  checkInfocodeInfoname,
+  checkMandatory,
+  checkSnsTechname,
+  checkUniqueDmc,
+  deletedNotCheckedHint,
+  isDeletedEntry,
+  OPTIONAL_IN_REPLY,
+  splitDeleted,
+} from "@/lib/rules/check/entry-rules"
+import { padLeadingZeros } from "@/lib/rules/check/csv-reader"
 import { checkSchemaLocation } from "@/lib/rules/check/schema-location"
 import type { Candidate, Finding, Report } from "@/lib/rules/check/types"
 import { formatDmc } from "@/lib/dmrl/entries"
@@ -139,13 +150,29 @@ export function fillIssueData(candidates: Candidate[], date: CheckDate): { candi
  * Hinweise zu Ausgabedaten (in DMRL-XML optional): ein Hinweis für ergänzte Einträge (Ausgabetyp leer), ein Sammelhinweis
  * für Einträge mit Ausgabetyp, aber fehlender Ausgabenummer oder fehlendem Datum — keine Pflichtfeld-Fehler
  */
-export function checkIssueDataHint(candidates: Candidate[], date: CheckDate): Finding[] {
+export function checkIssueDataHint(candidates: Candidate[], checked: Candidate[], date: CheckDate): Finding[] {
+  // ergänzt wird bei allen Einträgen; „fehlen … beim Check-in Pflicht“ nur für geprüfte — `d`-Einträge zählt der eigene Hinweis
   const filled = candidates.filter(needsIssueData).length
-  const missing = candidates.filter((c) => !needsIssueData(c) && OPTIONAL_IN_REPLY.some((field) => c.fields[field] === "")).length
+  const missing = checked.filter((c) => !needsIssueData(c) && OPTIONAL_IN_REPLY.some((field) => c.fields[field] === "")).length
   const hints: Finding[] = []
   if (filled > 0) hints.push({ severity: "hinweis", group: "B", message: issueDataFilled(filled, date) })
   if (missing > 0) hints.push({ severity: "hinweis", group: "B", message: issueDataMissing(missing) })
   return hints
+}
+
+export const deletedCheckinDeviation = (count: number) =>
+  `Bei ${count} ${count === 1 ? "Eintrag" : "Einträgen"} mit Eintragstyp d weichen Format oder Pflichtfelder ab — beim Check-in ist das ein Fehler.`
+
+/**
+ * Zweiter `d`-Hinweis (Refinement 2026-11-30): zählt `d`-Einträge der Excel-Daten (nach Ergänzung der Ausgabedaten), die beim
+ * Check-in an Format (A) oder Pflichtfeldern (B) scheitern würden — mit Auffüllen führender Nullen wie beim Check-in.
+ */
+export function deletedCheckinDeviationHint(xlsxCandidates: Candidate[]): Finding[] {
+  const count = xlsxCandidates.filter(isDeletedEntry).filter((c) => {
+    const padded = [{ line: c.line, fields: padLeadingZeros(c.fields, c.line).fields }]
+    return checkFormats(padded).length > 0 || checkMandatory(padded, "checkin").length > 0
+  }).length
+  return count > 0 ? [{ severity: "hinweis", group: "B", message: deletedCheckinDeviation(count) }] : []
 }
 
 export function xmlCheckSummary(candidates: Candidate[], modelic: string): XmlCheckSummary {
@@ -206,20 +233,24 @@ export function checkXmlText(
   }
 
   const candidates = parsed.entries.map((fields, index) => ({ line: index + 1, fields }))
-  const mi = checkModelicUniform(candidates)
-  const findings = [
-    ...xsdFindings,
-    ...checkFormats(candidates),
-    // Pflichtfelder wie beim REPLY-Import: Ausgabedaten optional, angefangenes Datum vollständig
-    ...checkMandatory(candidates, "reply"),
-    ...checkIssueDataHint(candidates, checkDate),
-    ...checkUniqueDmc(candidates),
-    ...mi.findings,
-    ...checkSnsTechname(candidates),
-    ...checkInfocodeInfoname(candidates),
-  ]
+  // Einträge mit Eintragstyp `d` (Refinement 2026-11-30): nur C und Ergänzung der Ausgabedaten; sonst keine Prüfung, kein Vergleichspartner
+  const { checked, deleted } = splitDeleted(candidates)
+  const mi = checkModelicUniform(checked)
   // Ergänzung nur für die Excel-Datei; Bericht und Zusammenfassung beruhen auf den Originaldaten
   const filled = fillIssueData(candidates, checkDate)
+  const findings = [
+    ...xsdFindings,
+    ...checkFormats(checked),
+    // Pflichtfelder wie beim REPLY-Import: Ausgabedaten optional, angefangenes Datum vollständig
+    ...checkMandatory(checked, "reply"),
+    ...checkIssueDataHint(candidates, checked, checkDate),
+    ...checkUniqueDmc(candidates),
+    ...mi.findings,
+    ...checkSnsTechname(checked),
+    ...checkInfocodeInfoname(checked),
+    ...deletedNotCheckedHint(deleted, "werkzeug"),
+    ...deletedCheckinDeviationHint(filled.candidates),
+  ]
   return {
     ...base,
     parsed,
