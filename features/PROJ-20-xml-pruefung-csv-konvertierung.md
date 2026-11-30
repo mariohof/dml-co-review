@@ -1,6 +1,6 @@
 # PROJ-20: XML-Prüfung & Excel-Konvertierung
 
-## Status: Approved
+## Status: Architected
 **Created:** 2026-11-14
 **Last Updated:** 2026-11-30
 
@@ -308,6 +308,7 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 | Excel-Datei beim Prüfen erzeugen, nicht erst beim Klick | Gleicher Ablauf wie bisher mit der CSV; fester Inhalt und Prüfdatum; Tests lesen die Datei direkt aus dem Ergebnis | 2026-11-26 |
 | Spaltenauswahl „ohne Informationsfelder“ im CSV-Schreiber entfernen | Einziger Nutzer war das Werkzeug (Refinement 2); kein toter Code | 2026-11-26 |
 | Check-in (PROJ-10) bleibt unverändert | Die Werkzeug-Excel entspricht einer Check-out-Datei; das Leeren der Informationsfelder ist gewollt (Product Decision 2026-11-26) | 2026-11-26 |
+| Zweiter `d`-Hinweis zählt mit den Check-in-Regeln A/B auf den ergänzten Excel-Daten, ohne Einzelbefunde | Sagt genau voraus, was der Check-in abweisen würde; ergänzte Ausgabedaten zählen nicht; Bericht bleibt kurz | 2026-11-30 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
@@ -633,6 +634,13 @@ Die Excel-Datei wird wie bisher die CSV **beim Prüfen** erzeugt, nicht erst bei
 - E2E (bestehende PROJ-20-Tests anpassen): Download heißt `<XML-Name>.xlsx`; Inhalt über den Excel-Leser prüfen statt als CSV-Text; Prüfbericht weiter als CSV. Issue-6.0-Test (PROJ-22) und UTF-16-Test (BUG-QA1-1) entsprechend.
 
 **Abhängigkeiten (Pakete):** keine neuen.
+
+### N) Ergänzung Refinement 2026-11-30: Einträge mit Eintragstyp `d`
+Gemeinsamer Teil (Aufteilung „zu prüfen“ / „gelöscht“, Sammelhinweis): siehe PROJ-8, Tech Design H. Im Werkzeug-Prüfkern zusätzlich:
+- A, B, „MI einheitlich“, E und I laufen nur über Einträge ohne `d`; C über alle. Der Datei-MI der Zusammenfassung wird nur aus Einträgen ohne `d` ermittelt (alle `d` → leer).
+- **Zweiter Sammelhinweis:** Nach der Ergänzung der Ausgabedaten werden die `d`-Einträge der Excel-Daten mit den Format- und Pflichtfeldregeln des **Check-ins** geprüft; gezählt werden Einträge mit mindestens einer Abweichung. Die Einzelbefunde erscheinen nicht im Bericht, nur die Anzahl (Gruppe „Pflichtfeld“).
+- Hinweise ändern nichts an „Excel-Datei mit Warnung“: maßgeblich bleiben nur Fehler.
+- Seite, Excel-Schreiber und Dateiname unverändert.
 
 ### Implementierungsnotizen (Frontend, 2026-11-14)
 - **Prüfkern** `src/lib/workflows/xml-check.ts` (ohne Bildschirmbezug, für PROJ-21 wiederverwendbar): Dateiannahme → XSD (bestehende Serverfunktion) → Lesen in deklarierter Kodierung → DML-Leser der gewählten Issue → Regeln A, B (Check-in), C, E, I + neue Prüfung „MI einheitlich“ (Gruppe „Model Ident Code“, häufigster MI gilt) → CSV mit dem bestehenden Check-out-Schreiber.

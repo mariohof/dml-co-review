@@ -1,6 +1,6 @@
 # PROJ-8: Fachliches Regelwerk
 
-## Status: Approved
+## Status: Architected
 **Created:** 2026-11-12
 **Last Updated:** 2026-11-30
 
@@ -374,6 +374,10 @@ Die Gesamtbemerkung `dml/remarks` des Empfängers ist erlaubt.
 | ISO 639-1 / 3166-1 Alpha-2 als feste Listen im Projekt | Keine Zusatzabhängigkeit für statische Daten | 2026-11-12 |
 | PapaParse für CSV lesen/schreiben | Robuste CSV-Behandlung; auch PROJ-9/14/18 | 2026-11-12 |
 | Prüfbericht als CSV (Semikolon, UTF-8 mit BOM) herunterladbar | Excel-tauglich, gleiche Konventionen wie PROJ-9 | 2026-11-12 |
+| `d`-Ausnahme über eine zentrale Aufteilung der Einträge („zu prüfen“ / „gelöscht“) vor D, E, I (und je Quelle A, B); Regeln selbst unverändert | Gelöschte Einträge sind dadurch automatisch keine Vergleichspartner; eine Stelle für Check-in, REPLY und Werkzeug | 2026-11-30 |
+| „Gelöscht“ = Eintragstyp genau `d` (Kleinschreibung), an einer Stelle festgelegt | Einheitlich mit Regel A (`D` ist ungültig und wird normal geprüft) | 2026-11-30 |
+| Sammelhinweis zu `d`-Einträgen in Gruppe F („Eintragstyp“), Werkzeug-Hinweis zu Format/Pflicht in Gruppe B | Keine neue Regelgruppe; Anzeige und CSV-Bericht bleiben unverändert | 2026-11-30 |
+| Keine Änderung an Anzeige, Leser, Speicher und Serverfunktion | Änderung liegt vollständig im Prüfkern | 2026-11-30 |
 | Gemeinsame Prüfbericht-Anzeige für PROJ-10/11/13 | Einheitliche Darstellung | 2026-11-12 |
 
 ---
@@ -455,6 +459,47 @@ Das Regelwerk **speichert nichts**. Ein Prüfbericht existiert nur, solange der 
 - DML-Leser: PHUNGUN-Beispieldateien (2.3), S1000DBIKE-Beispiel (4.2), 5.0 sobald Beispiel vorliegt.
 - Gesamttests: Demo-REPLY (fehlerfrei, 30/2), unveränderter Check-in der Demo-DMRLs (fehlerfrei), Demo-Testdatei 4 (Regelwerk-Fehler).
 - Performance: 1.000 Einträge unter 1 Sekunde.
+
+### H) Ergänzung Refinement 2026-11-30: Einträge mit Eintragstyp `d`
+
+**Überblick:** Reine Änderung am Prüfkern im Browser. Keine neue Seite, kein neuer Dialog, keine Serverfunktion, keine Datenänderung. Die Prüfbericht-Anzeige zeigt die neuen Hinweise bereits mit ihren vorhandenen Mitteln an (Hinweise werden wie das Auffüllen führender Nullen dargestellt und verhindern die Übernahme nicht).
+
+**Ablauf je Prüfung (alle drei Einstiege)**
+```
+Einträge der Datei
++-- alle Einträge ---------> C (DMC eindeutig)                      [überall]
++-- alle Einträge ---------> A + B                                   [nur Check-in]
++-- Einträge ohne „d“ -----> A + B                                   [REPLY, Werkzeug]
++-- Einträge ohne „d“ -----> D (Werkzeug: MI einheitlich), E, I     [überall]
++-- Anzahl „d“-Einträge ---> Sammelhinweis (nur wenn > 0)
++-- unverändert -----------> F, K (Check-in) bzw. G, H (REPLY) über alle Einträge
+```
+
+**Bausteine**
+| Baustein | Änderung |
+|---|---|
+| Gemeinsame Regeln (A, B, C, D, E, I) | Neue Hilfe „ist gelöschter Eintrag“ (Eintragstyp genau `d`) und eine zentrale Aufteilung der Einträge in „zu prüfen“ und „gelöscht“. Die Sammelprüfung für Check-in und REPLY wendet die Aufteilung je Quelle laut Tabelle in PROJ-8 („Ausnahme: Einträge mit Eintragstyp `d`“) an. Die einzelnen Regeln selbst bleiben unverändert — sie bekommen nur die passende Teilmenge der Einträge |
+| Sammelhinweis | Ein gemeinsamer Baustein erzeugt den Hinweis mit Anzahl; zwei Textfassungen (Check-in / REPLY + Werkzeug) laut Spec |
+| Check-in-Prüfung | Nutzt die geänderte Sammelprüfung; sonst unverändert (F, K, Auffüllen führender Nullen, Zusammenfassung „Löschungen“) |
+| REPLY-Prüfung | Nutzt die geänderte Sammelprüfung; G und H unverändert über alle Einträge |
+| Werkzeug-Prüfkern (PROJ-20) | Ruft die Regeln einzeln auf (ohne System-MI) und wendet dieselbe Aufteilung an; „MI einheitlich“ und der Datei-MI in der Zusammenfassung nur aus Einträgen ohne `d`; zusätzlicher zweiter Sammelhinweis (siehe PROJ-20, Abschnitt N) |
+| Prüfbericht-Anzeige, CSV-Bericht | unverändert |
+
+**Daten:** keine neuen gespeicherten Daten. Ein Hinweis ist ein Befund mit Schweregrad „Hinweis“ wie bisher.
+
+**Technische Entscheidungen (für PM erklärt)**
+- *Aufteilen statt Regeln umschreiben:* Die Regeln E, I und D vergleichen Einträge untereinander. Gibt man ihnen nur die Einträge ohne `d`, sind gelöschte Einträge automatisch auch keine Vergleichspartner mehr — genau wie gefordert, ohne jede Regel einzeln anzufassen.
+- *Eine Stelle für „ist gelöscht“:* Groß-/Kleinschreibung (`D` zählt nicht) und künftige Änderungen werden an einem Ort festgelegt und gelten für Check-in, REPLY und Werkzeug gleich.
+- *Sammelhinweis in der Gruppe „Eintragstyp“ (F):* Der Hinweis handelt vom Eintragstyp; keine neue Regelgruppe im Bericht nötig. Der zweite Werkzeug-Hinweis (Format/Pflicht) steht in „Pflichtfeld“ (B) neben dem bestehenden Hinweis zu Ausgabedaten.
+- *A und B beim Check-in über alle Einträge:* Schutz vor einem SEND, der an der XSD-Prüfung scheitert (Spec-Entscheidung).
+
+**Abhängigkeiten (Pakete):** keine neuen.
+
+**Tests (für /frontend und /qa)**
+- Unit: je Quelle (Check-in, REPLY, Werkzeug) ein `d`-Eintrag mit abweichendem Tech Name, Info Name und MI → keine Fehler, Sammelhinweis mit Anzahl; gleiche Abweichung ohne `d` → Fehler wie bisher; doppelter DMC mit `d` → C; Check-in mit `d` und leerem `rpc` / `chapnum` `A5B7` → Fehler, mit `issno` `1` → Auffüllhinweis; REPLY mit `d` und leerem Pflichtfeld → kein Fehler, mit fehlender Antwort → H; Eintragstyp `D` → normal geprüft.
+- Werkzeug: zweiter Sammelhinweis zählt `d`-Einträge mit Format-/Pflichtabweichung nach Ergänzung der Ausgabedaten; alle Einträge `d` → Datei-MI leer.
+- Bestehende Tests, die Fehler aus `d`-Einträgen erwarten, werden an die neue Regel angepasst (bei der Umsetzung prüfen).
+- E2E: Werkzeug mit einer XML, deren einziger Konflikt in einem `d`-Eintrag liegt → „Keine Fehler“ + Hinweis; Excel-Datei davon einchecken → keine Regelfehler.
 
 ## Implementation Notes (Frontend)
 _Stand 2026-11-13 — `/frontend PROJ-8`_
