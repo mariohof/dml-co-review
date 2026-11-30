@@ -2,7 +2,9 @@
 
 ## Status: Approved
 **Created:** 2026-11-12
-**Last Updated:** 2026-11-26
+**Last Updated:** 2026-11-30
+
+> **Refinement 2026-11-30 (`/refine PROJ-8`, Anlass PROJ-20) — Einträge mit Eintragstyp `d` ohne inhaltliche Prüfung:** Vorgabe Product Owner. Einträge mit Eintragstyp `d` (gelöscht) werden von den **inhaltlichen Zusammenhängen** ausgenommen: D (MI des Systems; im Werkzeug „MI einheitlich“), E (SNS → Tech Name) und I (Infocode → Info Name) — und zwar überall (Check-in, REPLY, Werkzeug PROJ-20). `d`-Einträge zählen dabei auch **nicht als Vergleichspartner** der übrigen Einträge. **Im REPLY und im Werkzeug** entfallen für `d`-Einträge zusätzlich Format (A) und Pflichtfelder (B). **Beim Check-in bleiben A und B** für `d`-Einträge bestehen, weil die Daten danach gespeichert und beim nächsten SEND gegen das Schema geprüft werden (sonst „Anwendungsfehler — SEND abgebrochen“). Unverändert für `d`-Einträge: C, F, K, G, H. Ein Sammelhinweis (kein Fehler) nennt die Anzahl. Ersetzt den Edge Case „E/I über alle Einträge, auch über `d`/`deleted`“. Geänderte Stellen sind mit *(Refinement 2026-11-30)* markiert.
 
 > **Refinement 2026-11-26 (`/refine PROJ-8`) — `security` je Eintrag optional:** Anlass ist eine echte DMRL in Issue 6.0 ohne `dmlEntry/security`. Sie ist XSD-gültig, das Regelwerk meldete aber für jeden Eintrag „Pflichtfeld ist leer“. In allen vier Schemas (2.3, 4.2, 5.0, 6.0) ist `security` je Eintrag optional (`minOccurs="0"`). Neu: `security` ist in Gruppe B **kein Pflichtfeld** mehr, weder beim Check-in noch beim REPLY oder im Werkzeug (PROJ-20). Ist es gefüllt, gelten weiter Format `01`–`20` (A) und das Auffüllen führender Nullen beim Check-in. Regel G: Fehlt `security` im REPLY, ist das keine Änderung, und der Wert der Anwendung bleibt erhalten (wie bei `issno`/`type`/Datum). Ein **abweichender** Wert bleibt ein Fehler. `infoname` und `language`/`country` bleiben Pflicht. Die Sicherheitseinstufung im DMRL-Kopf ist nicht betroffen.
 
@@ -46,7 +48,30 @@ Quellen: `docs/dmrl-mapping.md`, Anforderungen DMRLMS 01/02, NSG-Verfahrensbesch
 | G | REPLY passt zum letzten SEND | — | ✓ |
 | H | Antworten vollständig | — | ✓ |
 
-Alle Regelverstöße sind **Fehler**; es gibt keine Warnungen. Einzige Ausnahme sind **Hinweise** zum Auffüllen führender Nullen (Gruppe A).
+Alle Regelverstöße sind **Fehler**; es gibt keine Warnungen. Ausnahmen sind **Hinweise** zum Auffüllen führender Nullen (Gruppe A) und der Sammelhinweis zu nicht geprüften `d`-Einträgen *(Refinement 2026-11-30)*.
+
+### Ausnahme: Einträge mit Eintragstyp `d` *(Refinement 2026-11-30)*
+Einträge mit Eintragstyp genau `d` (Kleinschreibung; `dmentry/@type` bzw. `dmlEntry/@dmlEntryType`) sind fachlich erledigt (gelöschtes Datenmodul) und werden nicht mehr inhaltlich geprüft.
+
+| Gruppe | Check-in | REPLY | Werkzeug (PROJ-20) |
+|---|:-:|:-:|:-:|
+| S Dateistruktur | gilt (ganze Datei) | — | — |
+| A Feldformat | **gilt** (inkl. Auffüllen führender Nullen) | entfällt | entfällt |
+| B Pflichtfelder | **gilt** | entfällt | entfällt |
+| C DMC eindeutig | gilt | gilt | gilt |
+| D MI (Werkzeug: MI einheitlich) | entfällt | entfällt | entfällt |
+| E SNS → Tech Name | entfällt | entfällt | entfällt |
+| I Infocode → Info Name | entfällt | entfällt | entfällt |
+| F Eintragstyp (inkl. `d` → `deleted`) | gilt | — | — |
+| K Antwortfelder | gilt | — | — |
+| G REPLY passt zum letzten SEND | — | gilt | — |
+| H Antworten vollständig | — | gilt | — |
+
+- **Kein Vergleichspartner:** Bei D (Werkzeug: Ermittlung des Datei-MI), E und I werden `d`-Einträge vollständig ignoriert. Eine abweichende Benennung oder ein abweichender Infoname in einem `d`-Eintrag erzeugt auch bei den übrigen Einträgen keinen Fehler.
+- **Warum A und B beim Check-in bleiben:** Nach dem Check-in werden die Daten gespeichert und beim nächsten SEND als XML gegen das Schema geprüft (PROJ-12). Ein formal fehlerhafter `d`-Eintrag (z. B. `chapnum` `A5B7`, leeres `techname` oder `rpc`) würde den SEND scheitern lassen. Im REPLY sichert Regel G die Felder gegenüber dem SEND; im Werkzeug wird nichts gespeichert.
+- **Antwort im REPLY:** Format von `answer` prüft das Schema (PROJ-11); Vorhandensein und Begründung prüft weiterhin H.
+- **Sammelhinweis** (kein Fehler, nur bei N > 0), je Quelle: Check-in „N Einträge mit Eintragstyp d (gelöscht) wurden nicht auf MI, SNS/Benennung und Infocode/Infoname geprüft.“; REPLY und Werkzeug „N Einträge mit Eintragstyp d (gelöscht) wurden nicht inhaltlich geprüft (Format, Pflichtfelder, MI, SNS/Benennung, Infocode/Infoname).“
+- Maßgeblich ist der Eintragstyp in der geprüften Datei. Ein leerer oder unbekannter Eintragstyp (z. B. `D`) fällt nicht darunter.
 
 ### S — Dateistruktur (nur Check-in)
 - Erste Zeile ist die Kopfzeile mit **genau** diesen Spalten in **genau** dieser Reihenfolge:
@@ -93,13 +118,13 @@ Alle Regelverstöße sind **Fehler**; es gibt keine Warnungen. Einzige Ausnahme 
 Derselbe DMC (alle 11 DMC-Teile) darf in der Datei nur einmal vorkommen.
 
 ### D — MI
-`modelic` jedes Eintrags = Model Ident Code des Systems der DMRL.
+`modelic` jedes Eintrags = Model Ident Code des Systems der DMRL. Nicht für Einträge mit Eintragstyp `d` *(Refinement 2026-11-30)*.
 
 ### E — SNS → Tech Name
-Gleiche Kombination MI + SNS (`sdc`, `chapnum`, `section`, `subsect`, `subject`) + `discode` + `discodev` ⇒ derselbe Tech Name. Derselbe Tech Name darf bei verschiedenen Kombinationen vorkommen. Geprüft wird über alle Einträge der Datei.
+Gleiche Kombination MI + SNS (`sdc`, `chapnum`, `section`, `subsect`, `subject`) + `discode` + `discodev` ⇒ derselbe Tech Name. Derselbe Tech Name darf bei verschiedenen Kombinationen vorkommen. Geprüft wird über alle Einträge der Datei **außer Einträgen mit Eintragstyp `d`** *(Refinement 2026-11-30)*.
 
 ### I — Infocode → Info Name
-Gleicher Infocode (`incode` + `incodev`) ⇒ derselbe Info Name innerhalb der DMRL. Ein Infocode darf in beliebig vielen Einträgen verwendet werden.
+Gleicher Infocode (`incode` + `incodev`) ⇒ derselbe Info Name innerhalb der DMRL. Ein Infocode darf in beliebig vielen Einträgen verwendet werden. Einträge mit Eintragstyp `d` werden nicht berücksichtigt *(Refinement 2026-11-30)*.
 
 ### F — Eintragstyp (nur Check-in)
 Der Eintragstyp wird **vom Bearbeiter manuell** gesetzt. Das Regelwerk prüft nur offensichtliche Widersprüche zum Stand vor dem Check-out:
@@ -169,6 +194,7 @@ Die Gesamtbemerkung `dml/remarks` des Empfängers ist erlaubt.
 - Als **Bearbeiter** möchte ich alle Fehler auf einmal mit Zeile, DMC und Feld sehen, damit ich die Datei in einem Durchgang korrigieren kann.
 - Als **Bearbeiter** möchte ich, dass ein REPLY nur angenommen wird, wenn er vom richtigen Empfänger kommt, sich auf meinen letzten SEND bezieht und keine Einträge verändert, damit die Abstimmung nachvollziehbar bleibt.
 - Als **Bearbeiter** möchte ich auf widersprüchliche Eintragstypen (z. B. neuer DMC ohne `n`) hingewiesen werden, damit der Empfänger alle Änderungen zur Prüfung erhält.
+- Als **Bearbeiter** möchte ich, dass gelöschte Einträge (Eintragstyp `d`) nicht mehr auf fachliche Zusammenhänge (MI, SNS/Benennung, Infocode/Infoname) geprüft werden, damit Altlasten gelöschter Datenmodule keine Fehler erzeugen *(Refinement 2026-11-30)*.
 - Als **Bearbeiter** möchte ich den Prüfbericht herunterladen, damit ich ihn weitergeben oder die Korrektur abarbeiten kann.
 - Als **Product Owner** möchte ich demonstrieren, dass fehlerhafte Dateien zuverlässig erkannt und nicht übernommen werden.
 
@@ -184,6 +210,7 @@ Die Gesamtbemerkung `dml/remarks` des Empfängers ist erlaubt.
 - Inhaltliche Prüfung der Sicherheitseinstufung (Wertebereiche, Vergleich mit DMRL)
 - Zusätzliche Metadatenspalten im CSV
 - Prüfung `issno` +1 bei Änderung/Löschung
+- Ausnahmen für andere Eintragstypen als `d` oder wählbare Regelausnahmen *(Refinement 2026-11-30)*
 
 ## Acceptance Criteria
 
@@ -220,6 +247,21 @@ Die Gesamtbemerkung `dml/remarks` des Empfängers ist erlaubt.
 - [ ] Angenommen zwei Einträge mit unterschiedlicher SNS haben denselben Tech Name, wenn geprüft wird, dann wird kein Fehler gemeldet
 - [ ] Angenommen zwei Einträge haben denselben Infocode (`incode`+`incodev`) und unterschiedliche Info Names, wenn geprüft wird, dann werden beide Einträge gemeldet
 - [ ] Angenommen mehrere Einträge haben denselben Infocode und denselben Info Name, wenn geprüft wird, dann wird kein Fehler gemeldet
+
+### Einträge mit Eintragstyp `d` *(Refinement 2026-11-30)*
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat zur selben SNS-/Discode-/Discodev-Kombination einen anderen Tech Name als ein anderer Eintrag, wenn geprüft wird (Check-in, REPLY, Werkzeug), dann wird kein Fehler gemeldet — weder beim `d`-Eintrag noch beim anderen Eintrag
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat zum selben Infocode einen anderen Info Name, wenn geprüft wird, dann wird kein Fehler gemeldet
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat einen anderen `modelic` als das System, wenn geprüft wird (Check-in, REPLY), dann wird kein MI-Fehler gemeldet
+- [ ] Angenommen dieselben Abweichungen (Tech Name, Info Name, MI) betreffen nur Einträge mit `n`, `c` oder ohne Eintragstyp, wenn geprüft wird, dann werden sie wie bisher als Fehler gemeldet
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat in einer Check-in-Datei `chapnum` = `A5B7` oder ein leeres `techname`/`rpc`, wenn geprüft wird, dann wird der Format- bzw. Pflichtfeldfehler wie bisher gemeldet
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat in einer Check-in-Datei `issno` = `1`, wenn geprüft wird, dann wird zu `001` aufgefüllt und als Hinweis gemeldet
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat im REPLY oder im Werkzeug ein leeres Pflichtfeld oder ein ungültiges Format (z. B. `security` = `99`), wenn geprüft wird, dann wird dafür kein Fehler gemeldet
+- [ ] Angenommen zwei Einträge haben denselben DMC und einer davon hat Eintragstyp `d`, wenn geprüft wird, dann werden beide als Duplikat gemeldet (Regel C)
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat DM-Ausgabetyp `new`, wenn eine Check-in-Datei geprüft wird, dann meldet die Typ-Regel (F) weiterhin den Fehler
+- [ ] Angenommen ein REPLY-Eintrag mit Eintragstyp `d` hat kein `answer` oder `answer="n"` ohne Begründung, wenn geprüft wird, dann meldet H weiterhin den Fehler
+- [ ] Angenommen ein REPLY-Eintrag mit Eintragstyp `d` hat ein gegenüber dem SEND geändertes Feld, wenn geprüft wird, dann meldet G weiterhin „verändert“
+- [ ] Angenommen die geprüfte Datei enthält N > 0 Einträge mit Eintragstyp `d`, wenn geprüft wird, dann zeigt der Bericht genau einen Sammelhinweis mit N (Text je Quelle); ohne `d`-Einträge erscheint er nicht; der Hinweis verhindert die Übernahme nicht
+- [ ] Angenommen ein Eintrag hat Eintragstyp `D` (Großbuchstabe), wenn geprüft wird, dann wird er wie jeder andere Eintrag geprüft, und Regel A meldet den Formatfehler
 
 ### Eintragstyp & Antwortfelder (Check-in)
 - [ ] ~~Angenommen ein neuer DMC hat nicht den Eintragstyp `n`, wenn geprüft wird, dann wird „Neuer Eintrag muss Eintragstyp ‚n' haben" gemeldet~~ — entfällt *(Refinement 2026-11-18)*
@@ -267,7 +309,11 @@ Die Gesamtbemerkung `dml/remarks` des Empfängers ist erlaubt.
 - **Führende Nullen in Excel:** Excel entfernt führende Nullen (z. B. `security` `01` → `1`). Beim Check-in werden `security`, `issno`, `day`, `month` aufgefüllt; bei DMC-Teilen (z. B. `chapnum` `00` → `0`) bleibt es ein Formatfehler.
 - **Groß-/Kleinschreibung:** DMC-Teile werden so geprüft, wie sie in der Datei stehen; `n`/`c`/`d`, `y`/`n` und DM-Ausgabetypen nur in Kleinschreibung gültig.
 - **Leerzeichen am Anfang/Ende eines Werts:** werden vor der Prüfung entfernt.
-- **E/I über alte und neue Einträge:** geprüft wird über alle Einträge der Datei, also auch über Einträge mit Eintragstyp `d` und DM-Ausgabetyp `deleted`.
+- ~~**E/I über alte und neue Einträge:** geprüft wird über alle Einträge der Datei, also auch über Einträge mit Eintragstyp `d` und DM-Ausgabetyp `deleted`.~~ — ersetzt 2026-11-30
+- **E/I über alte und neue Einträge:** geprüft wird über alle Einträge der Datei **außer** Einträgen mit Eintragstyp `d`; ein Eintrag mit DM-Ausgabetyp `deleted`, aber leerem Eintragstyp, wird weiter geprüft *(Refinement 2026-11-30)*.
+- **Eintragstyp beim Check-in von `d` auf leer oder `c` geändert:** Der Eintrag wird wieder vollständig geprüft (maßgeblich ist der Eintragstyp in der Datei) *(Refinement 2026-11-30)*.
+- **Alle Einträge haben Eintragstyp `d`:** D, E und I prüfen nichts; Sammelhinweis mit der Gesamtzahl *(Refinement 2026-11-30)*.
+- **Datei einer anderen DMRL, nur `d`-Einträge mit fremdem MI:** fällt beim Check-in weiterhin über Regel F (fehlende Einträge) auf *(Refinement 2026-11-30)*.
 - **Sehr viele Fehler:** der Bericht zeigt alle; die Anzeige darf gruppieren/blättern, der Download enthält alle.
 - **Erster REPLY auf den ersten SEND:** `dmlref` des REPLY = `dmlc` des initialen SEND.
 - **REPLY mit Werten in `issno`/`issdate`, die von der Anwendung abweichen:** Fehler „verändert" (Regel G).
@@ -313,6 +359,10 @@ Die Gesamtbemerkung `dml/remarks` des Empfängers ist erlaubt.
 | Fehlende führende Nullen bei `security`, `issno`, `day`, `month` beim Check-in auffüllen (Hinweis, kein Fehler) | Vorgabe Product Owner (PROJ-9) — Excel entfernt Nullen | 2026-11-12 |
 | Spalten exakt in festgelegter Reihenfolge, keine zusätzlichen Spalten | Vorgabe Product Owner | 2026-11-12 |
 | Keine Infocode-Liste, keine refdm/reqdm-/Lieferprüfung | Nicht im Prototyp-Umfang (RISP/CSDB) | 2026-11-12 |
+| Einträge mit Eintragstyp `d` von D, E und I ausgenommen (Check-in, REPLY, Werkzeug), auch als Vergleichspartner; ersetzt „E/I auch über `d`/`deleted`“ | Vorgabe Product Owner (Anlass PROJ-20): gelöschte Datenmodule sind fachlich erledigt; Altlasten wie abweichende Benennung zum SNS sollen keine Fehler erzeugen | 2026-11-30 |
+| Beim Check-in bleiben A und B für `d`-Einträge; im REPLY und Werkzeug entfallen sie | Gespeicherte `d`-Einträge gehen beim nächsten SEND mit; formal fehlerhafte Einträge würden die XSD-Prüfung des SEND scheitern lassen. REPLY ist durch G abgesichert, das Werkzeug speichert nichts | 2026-11-30 |
+| C, F, K, G, H gelten unverändert für `d`-Einträge | Ablaufregeln: DMC als Schlüssel, `d` → `deleted`, Freigabe nur mit Empfängerantwort | 2026-11-30 |
+| Sammelhinweis zu nicht geprüften `d`-Einträgen (kein Fehler) | Verhalten im Bericht nachvollziehbar | 2026-11-30 |
 
 ### Technical Decisions
 | Decision | Rationale | Date |
