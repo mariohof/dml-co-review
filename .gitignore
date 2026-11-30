@@ -48,3 +48,6 @@ next-env.d.ts
 /.start-stand.json
 /start.log
 __pycache__/
+
+# Microsoft
+*.xlsx
