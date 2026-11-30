@@ -2,8 +2,10 @@
 
 ## Status: Approved
 **Created:** 2026-11-14
-**Last Updated:** 2026-11-26
+**Last Updated:** 2026-11-30
 
+
+> **Refinement 2026-11-30 — Einträge mit Eintragstyp `d` ohne inhaltliche Prüfung:** Vorgabe Product Owner. Einträge mit `dmentry/@type="d"` (Issue 4.2/5.0/6.0: `dmlEntry/@dmlEntryType="d"`) werden **nicht inhaltlich geprüft** und unverändert in die Excel-Datei übernommen. Ausgenommen sind Format (A), Pflichtfelder (B), „MI einheitlich“, SNS ↔ Benennung (E) und Infocode ↔ Infoname (I); d-Einträge zählen bei E/I/MI auch **nicht als Vergleichspartner** der übrigen Einträge. **Bestehen bleiben:** XSD (ganze Datei), eindeutiger DMC (C, auch mit d-Beteiligung) sowie die Ergänzung fehlender Ausgabedaten in der Excel-Datei (`deleted`, `001`, Datum). Ein **Sammelhinweis** (kein Fehler) nennt die Anzahl der nicht geprüften d-Einträge. Die Ausnahme gilt **im Regelwerk (PROJ-8)** und damit auch beim Check-in (PROJ-10) und REPLY-Import (PROJ-13), damit die Werkzeug-Datei ohne Nacharbeit eingecheckt werden kann — Umsetzung per `/refine PROJ-8`. Geänderte Stellen sind mit *(Refinement 2026-11-30)* markiert.
 
 > **Refinement 2026-11-26 (3) — MS-Excel mit 37 Spalten statt CSV:** Vorgabe Product Owner. Das Werkzeug liefert die konvertierte DMRL nur noch als **MS-Excel-Datei (.xlsx)**, keine CSV mehr. Aufbau **genau wie der Check-out (PROJ-9)**: ein Tabellenblatt „Einträge“, **37 Spalten** (inkl. `dmc` und Informationsfelder `orig` bis `io-pm`), alle Zellen als Text, Kopfzeile fett und fixiert, Autofilter, nach DMC sortiert. `dmc` ist gefüllt; die Informationsfelder sind **leer**, weil keine DMRL-XML sie enthält. Damit lässt sich die Datei unverändert als Check-in-Datei verwenden. **Bewusste Folge** (ersetzt die Lösung von BUG-QA13-1): Beim Check-in in eine DMRL mit gespeicherten Informationsfeldern werden diese **geleert**, denn das ist das normale Check-in-Verhalten (PROJ-10). Darauf weist ein Hinweis an der Download-Schaltfläche hin. Der **Prüfbericht bleibt CSV** (wie bei Check-in und REPLY). Dateiname: Name der XML-Datei mit `.xlsx`. Geänderte Stellen sind mit *(Refinement 2026-11-26 (3))* markiert. Tech Design und QA-Abschnitte weiter unten beschreiben den CSV-Stand.
 
@@ -21,6 +23,7 @@
 - Requires: PROJ-11 (XSD-Validierung) — Schema-Prüfung je Issue
 - Nutzt: PROJ-9 (Check-out MS-Excel) — Excel-Aufbau und Excel-Schreiber *(Refinement 2026-11-26 (3))*; PROJ-10 (Check-in) — Prüfbericht und Zielverwendung der Excel-Datei
 - **Erfordert Anpassung von PROJ-10 und PROJ-8 (per `/refine PROJ-10`):** Weichen `answer`/`answer_comment` in der eingecheckten CSV vom Stand der DMRL ab, wird das nicht mehr als Fehler abgewiesen (heute Regel K). Stattdessen fragt der Check-in, ob die Antworten übernommen werden. Übernommene Antworten sind **nur Information**: Der Eintragsstatus bleibt *in Bearbeitung*, freigegeben wird weiterhin nur durch einen REPLY; die Übernahme steht im Verlauf.
+- **Erfordert Anpassung von PROJ-8 (per `/refine PROJ-8`)** *(Refinement 2026-11-30)*: Einträge mit Eintragstyp `d` sind von A, B, D (MI des Systems), E und I ausgenommen — auch als Vergleichspartner — beim Check-in, REPLY und im Werkzeug. Bleiben: C, F (Abgleich mit der DMRL, `d` → `deleted`), G (REPLY gegenüber SEND), Format und Pflicht der Antwort `answer` im REPLY. Ersetzt in PROJ-8 den Edge Case „E/I über alle Einträge, auch über `d`/`deleted`“. Betrifft danach die Tests von PROJ-10 und PROJ-13.
 - Betrifft PROJ-11 (XSD-Validierung, Refinement 2026-11-16): genauere Meldung, warum die XSD-Prüfung nicht erreichbar ist (Server beendet / fremde Adresse) — gilt überall, wo die XSD-Prüfung genutzt wird
 - ~~Wird genutzt von: PROJ-21 (XML gegen DMRL prüfen)~~ — PROJ-21 entfällt (2026-11-16): Der Bedarf ist mit PROJ-20 abgedeckt
 
@@ -45,6 +48,20 @@ Das Werkzeug **speichert nichts**: keine DMRL, kein Archiv, kein Verlauf, keine 
 | Einlesen | Kopf und Einträge mit dem Leser der gewählten Issue | nicht lesbar (z. B. falsche Issue gewählt): Meldung, **keine Excel-Datei** |
 | Regelwerk | Regeln wie beim **Check-in** (PROJ-8): Format (A), Pflichtfelder (B), eindeutiger DMC (C), SNS ↔ Benennung (E), Infocode ↔ Infoname (I). **Ausnahme Pflichtfelder:** Die Ausgabedaten des Datenmoduls (`addresdm/issno` mit `@issno`/`@type` und `addresdm/issdate` mit Tag/Monat/Jahr) sind wie beim REPLY-Import **optional** — in einer DMRL-XML fehlen sie oft. Ein angefangenes Datum muss vollständig sein. | Prüfbericht, Excel-Datei mit Warnung |
 | MI | statt Regel D: **alle Einträge haben denselben MI**; der MI wird in der Zusammenfassung angezeigt | Prüfbericht, Excel-Datei mit Warnung |
+
+**Einträge mit Eintragstyp `d` (gelöscht)** *(Refinement 2026-11-30)*: werden **nicht inhaltlich geprüft** und unverändert in die Excel-Datei übernommen.
+| Prüfung | für `d`-Einträge |
+|---|---|
+| XSD | gilt (ganze Datei) |
+| Format (A), Pflichtfelder (B) | entfällt |
+| eindeutiger DMC (C) | **gilt** — der DMC ist der Schlüssel beim Check-in; ein doppelter DMC bleibt ein Fehler, auch wenn ein Eintrag `d` hat |
+| MI einheitlich | entfällt; `d`-Einträge zählen nicht zur Ermittlung des Datei-MI |
+| SNS ↔ Benennung (E), Infocode ↔ Infoname (I) | entfällt; `d`-Einträge zählen auch nicht als Vergleichspartner — eine abweichende Benennung in einem `d`-Eintrag erzeugt auch bei den übrigen Einträgen keinen Fehler |
+| Ergänzung fehlender Ausgabedaten (Excel) | gilt: leerer Ausgabetyp → `deleted`, Ausgabenummer `001` und Datum nur wo leer |
+
+- Maßgeblich ist der Eintragstyp genau `d` (Kleinschreibung) in den Originaldaten der XML; ein leerer oder unbekannter Eintragstyp fällt nicht darunter.
+- **Sammelhinweis** (kein Fehler, nur wenn N > 0): „N Einträge mit Eintragstyp d (gelöscht) wurden nicht inhaltlich geprüft (Format, Pflichtfelder, MI, SNS/Benennung, Infocode/Infoname).“ Er beeinflusst das Gesamtergebnis „Keine Fehler“ nicht.
+- Die Ausnahme ist Teil des Regelwerks (PROJ-8) und gilt gleich beim Check-in und REPLY-Import; die Excel-Datei besteht damit den Check-in, auch wenn ein `d`-Eintrag z. B. eine abweichende Benennung zum SNS hat.
 
 **Fehlende Ausgabedaten in der Excel-Datei ergänzen** (Refinement 2 und 3, 2026-11-16; bis 2026-11-26 in der CSV): **Auslöser** ist ein leerer Ausgabetyp `addresdm/issno/@type` — egal ob die Ausgabenummer `@issno` vorhanden ist oder `issno` ganz fehlt. Dann werden in der **Excel-Datei** gesetzt:
 | Feld (Spalte) | XPath (Issue 2.3; 4.2/5.0 entsprechend) | Wert | Bedingung |
@@ -90,6 +107,7 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 - Als **Bearbeiter** möchte ich eine DMRL-XML eines Empfängers prüfen, ohne sie in eine DMRL im System zu übernehmen, damit ich Fehler früh erkenne und zurückmelden kann.
 - Als **Bearbeiter** möchte ich eine fremde oder alte DMRL-XML in eine MS-Excel-Datei im Check-out-Format umwandeln *(Refinement 2026-11-26 (3))*, damit ich sie in Excel bearbeiten und unverändert per Check-in in eine DMRL im System übernehmen kann.
 - Als **Bearbeiter** möchte ich auch bei Fehlern eine Excel-Datei erhalten, damit ich die Fehler in Excel korrigieren kann.
+- Als **Bearbeiter** möchte ich, dass gelöschte Einträge (Eintragstyp `d`) nicht inhaltlich geprüft, sondern unverändert in die Excel-Datei übernommen werden, damit Altlasten gelöschter Datenmodule (z. B. abweichende Benennung zum SNS) keine Fehler erzeugen *(Refinement 2026-11-30)*.
 - Als **Bearbeiter** möchte ich auf einen Blick sehen, was in der Datei steht (DML-Code, MI, Anzahl Einträge, Antworten), ohne sie in einem XML-Editor zu öffnen.
 - Als **Administrator** möchte ich das Werkzeug ebenfalls nutzen können, z. B. zur Vorbereitung einer neuen DMRL.
 - Als **Product Owner** möchte ich in der Demo zeigen, dass fehlerhafte XML-Dateien zuverlässig erkannt werden — auch außerhalb des SEND/REPLY-Workflows.
@@ -106,6 +124,8 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 - Speichern von Prüfergebnissen, Archiv- oder Verlaufseinträge
 - Mehrere Dateien auf einmal
 - Andere Datentypen als DMRL/DML (z. B. Datenmodule, PM, BREX)
+- Ausnahme von der Prüfung für andere Eintragstypen als `d` (z. B. ohne Eintragstyp) oder für einzelne, wählbare Regeln *(Refinement 2026-11-30)*
+- Aussetzen von C (eindeutiger DMC), F (Abgleich mit der DMRL) oder G (REPLY gegenüber SEND) für `d`-Einträge *(Refinement 2026-11-30)*
 
 ## Acceptance Criteria
 
@@ -126,6 +146,12 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 - [ ] Angenommen eine XML einer anderen Issue als der gewählten, wenn geprüft wird, dann meldet der Bericht Schemafehler bzw. „Datei passt nicht zur gewählten Issue“; ist sie nicht lesbar, gibt es keine Excel-Datei
 - [ ] Angenommen eine XML mit Regelverstößen (z. B. doppelter DMC, fehlendes Pflichtfeld, unterschiedliche Benennung zum selben SNS), wenn geprüft wird, dann listet der Bericht die Verstöße je Eintrag wie beim Check-in, und die Excel-Datei ist mit Warnung herunterladbar
 - [ ] Angenommen die Einträge haben unterschiedliche MI, wenn geprüft wird, dann meldet der Bericht „MI uneinheitlich“ mit den betroffenen Einträgen, und die Zusammenfassung zeigt „uneinheitlich“
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat eine andere Benennung als ein anderer Eintrag zum selben SNS, wenn geprüft wird, dann meldet der Bericht dafür keinen Fehler — weder beim `d`-Eintrag noch beim anderen Eintrag *(Refinement 2026-11-30)*
+- [ ] Angenommen ein Eintrag mit Eintragstyp `d` hat einen anderen Infonamen zum selben Infocode, einen abweichenden MI, ein leeres Pflichtfeld (z. B. `techname`) oder ein ungültiges Format (z. B. `security` = `99`), wenn geprüft wird, dann meldet der Bericht dafür keinen Fehler, und der Eintrag steht mit seinen Originalwerten in der Excel-Datei *(Refinement 2026-11-30)*
+- [ ] Angenommen dieselben Abweichungen stehen in einem Eintrag mit Eintragstyp `n`, `c` oder ohne Eintragstyp, wenn geprüft wird, dann werden sie wie bisher als Fehler gemeldet *(Refinement 2026-11-30)*
+- [ ] Angenommen zwei Einträge haben denselben DMC und einer davon hat Eintragstyp `d`, wenn geprüft wird, dann meldet der Bericht weiterhin den Fehler zu Regel C *(Refinement 2026-11-30)*
+- [ ] Angenommen die Datei enthält N > 0 Einträge mit Eintragstyp `d`, wenn geprüft wird, dann zeigt der Bericht genau einen Hinweis „N Einträge mit Eintragstyp d (gelöscht) wurden nicht inhaltlich geprüft …“; ohne `d`-Einträge erscheint er nicht; das Gesamtergebnis bleibt bei sonst fehlerfreier Datei „Keine Fehler“ *(Refinement 2026-11-30)*
+- [ ] Angenommen eine Datei, deren einzige Abweichungen in `d`-Einträgen liegen, wurde konvertiert, wenn die Excel-Datei unverändert in eine passend ausgecheckte DMRL eingecheckt wird, dann meldet der Check-in dafür keine Regelfehler (nach Anpassung PROJ-8) *(Refinement 2026-11-30)*
 - [ ] Angenommen die XSD-Prüfung ist nicht verfügbar, wenn geprüft wird, dann wird nach Regelwerk geprüft, der Bericht weist auf „XSD-Prüfung nicht durchgeführt“ hin, und die Excel-Datei ist mit Warnung herunterladbar
 - [ ] Angenommen eine DMRL-XML, deren Einträge keine Ausgabedaten (`issno`, `type`, `issdate`) enthalten, wenn geprüft wird, dann erscheinen dafür keine Pflichtfeld-Fehler, sondern ein einziger Hinweis „Bei N Einträgen fehlten Ausgabedaten — in der Excel-Datei ergänzt …“ *(geändert Refinement 2)*
 - [ ] Angenommen bei einem Eintrag fehlt `addresdm/issno` ganz und der Eintragstyp ist `n`, wenn die Excel-Datei heruntergeladen wird, dann stehen dort `issno` = `001`, `type` = `new` und — falls `issdate` fehlt — das Datum der Prüfung (TT/MM/JJJJ in `day`/`month`/`year`)
@@ -179,7 +205,10 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 - **Benutzerwechsel in der Kopfzeile** während ein Ergebnis angezeigt wird: Werkzeug bleibt nutzbar (keine Berechtigung nötig).
 - **XSD-Prüfung nicht erreichbar, weil der Server beendet wurde** (Browser-Tab noch offen): Regelprüfung läuft im Browser weiter; Hinweis „Server läuft nicht“ mit „Erneut prüfen“. *(Ursache des Falls TWLBORFLOS vom 2026-11-16; xmllint selbst prüft die Datei fehlerfrei.)*
 - **App über Rechnername oder Netzwerkadresse geöffnet:** Serverfunktion lehnt ab (Schutz aus BUG-QA2-3); Hinweis „Zugriff abgelehnt — bitte über http://localhost:<Port> öffnen“.
-- **Doppelte DMC:** Bericht meldet Regel C; die Excel-Datei enthält beide Einträge (Check-in würde sie abweisen).
+- **Doppelte DMC:** Bericht meldet Regel C; die Excel-Datei enthält beide Einträge (Check-in würde sie abweisen). Gilt auch, wenn einer oder beide Einträge Eintragstyp `d` haben *(Refinement 2026-11-30)*.
+- **Alle Einträge haben Eintragstyp `d`:** keine inhaltliche Prüfung; Datei-MI in der Zusammenfassung leer, da kein Eintrag zur Ermittlung zählt *(Refinement 2026-11-30)*.
+- **`d`-Eintrag mit leerem Ausgabetyp:** wird nicht geprüft, in der Excel-Datei aber wie bisher ergänzt (`deleted`, `001` und Datum nur wo leer) und im Hinweis „Ausgabedaten ergänzt“ mitgezählt *(Refinement 2026-11-30)*.
+- **Eintragstyp `D` (Großbuchstabe) oder Tippfehler:** gilt nicht als `d`; der Eintrag wird geprüft, Regel A meldet den Formatfehler *(Refinement 2026-11-30)*.
 - **Werkzeug-Excel in eine DMRL mit gespeicherten Informationsfeldern einchecken:** Die Informationsfelder werden geleert (37-Spalten-Datei mit leeren Feldern, normales Check-in-Verhalten); die Check-in-Zusammenfassung nennt die Anzahl. Wer die Werte behalten will, trägt sie vor dem Check-in in die Werkzeug-Datei ein (z. B. aus einem aktuellen Check-out kopiert). Hauptfall ist ein Altbestand in eine neue DMRL; dort ist nichts gespeichert *(Refinement 2026-11-26 (3))*. *(ersetzt Refinement 2026-11-26 (2): 28-Spalten-CSV, Werte blieben erhalten)*
 - **Ältere Werkzeug-CSV (28 Spalten) vom 26.11.2026:** wird beim Check-in weiter angenommen (PROJ-10, CSV und 28 Spalten zulässig); gespeicherte Informationsfelder bleiben dann erhalten *(Refinement 2026-11-26 (3))*.
 
@@ -198,6 +227,8 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 - [x] Ergänzung auch bei vorhandener Ausgabenummer und leerem Ausgabetyp? → Ja; Datum dann ebenfalls ergänzen, wenn leer; vorhandene Ausgabenummer bleibt (2026-11-16, Refinement 3)
 - [x] `001` ergänzen, wenn nur die Ausgabenummer fehlt (Ausgabetyp vorhanden)? → Nein, Sammelhinweis wie bisher (2026-11-16, Refinement 3)
 - [x] Soll das Werkzeug eine Excel-Datei statt/neben der CSV liefern (offene Frage aus PROJ-9/PROJ-10, 2026-11-25)? → Ja, nur Excel mit 37 Spalten wie beim Check-out, keine CSV mehr; Prüfbericht bleibt CSV (2026-11-26, Refinement 3)
+- [x] Sollen Einträge mit Eintragstyp `d` geprüft werden? → Nein: keine inhaltliche Prüfung (A, B, MI/D, E, I, auch nicht als Vergleichspartner); C, F, G, Antwortpflicht im REPLY und Ergänzung der Ausgabedaten bleiben; Sammelhinweis; gilt im Regelwerk für Werkzeug, Check-in und REPLY (2026-11-30)
+- [ ] `/refine PROJ-8` für die Ausnahme der `d`-Einträge durchführen (Regelwerk, Edge Case „E/I über alle Einträge“ ersetzen); Umsetzung von PROJ-8 vor der Abnahme dieses Refinements (2026-11-30)
 - [x] `/refine PROJ-10` (und Regel K in PROJ-8) durchgeführt (2026-11-14): eine Abfrage für alle abweichenden Antworten, standardmäßig aus; übernommene Antwortänderung zählt als Änderung. Umsetzung von PROJ-10/PROJ-8 muss vor der Gesamtabnahme von PROJ-20 erfolgen
 
 ## Decision Log
@@ -236,6 +267,11 @@ Neben der Meldung gibt es die Schaltfläche **„Erneut prüfen“** (wie „Ern
 | Feature-Titel „XML-Prüfung & Excel-Konvertierung“; Dateiname der Spec und Adresse `/xml-pruefung` bleiben | Titel beschreibt das neue Ergebnis; Verweise bleiben gültig | 2026-11-26 |
 | Lange Codes in der Zusammenfassung nach Bindestrichen umbrechen, rein per CSS (kein eingefügtes Zeichen) — bereits umgesetzt | Umbruch mitten in Codegruppen (z. B. `0000` / `1`) ist schwer lesbar; Wunsch Product Owner: nur CSS | 2026-11-16 |
 | Menüpunkt und Seitenüberschrift heißen „Werkzeug“ statt „XML prüfen“ | Wunsch Product Owner | 2026-11-22 |
+| Einträge mit Eintragstyp `d` werden nicht inhaltlich geprüft (A, B, MI, E, I) und unverändert in die Excel-Datei übernommen; auch nicht als Vergleichspartner bei E/I/MI | Vorgabe Product Owner: gelöschte Datenmodule sind fachlich erledigt; Altlasten (z. B. abweichende Benennung zum SNS) sollen keine Fehler erzeugen | 2026-11-30 |
+| Regel C (eindeutiger DMC) gilt auch für `d`-Einträge | Der DMC ist der Schlüssel beim Check-in und SEND; ohne Eindeutigkeit ist die Zuordnung nicht möglich | 2026-11-30 |
+| Ausnahme im Regelwerk (PROJ-8), also auch beim Check-in und REPLY; F, G und Antwortpflicht im REPLY bleiben | Werkzeug-Datei soll ohne Nacharbeit einchecken; Ablaufregeln sichern Freigabe und Archiv (ein `d`-Eintrag braucht weiterhin eine Empfängerantwort) | 2026-11-30 |
+| Ein Sammelhinweis zu nicht geprüften `d`-Einträgen statt stillem Übergehen | Verhalten bleibt im Bericht und in der Demo nachvollziehbar | 2026-11-30 |
+| Ergänzung fehlender Ausgabedaten gilt weiterhin für `d`-Einträge | Ist keine Prüfung; `deleted` wird für Regel F beim Check-in gebraucht | 2026-11-30 |
 | ~~CSV des Werkzeugs mit 28 Spalten (ohne `dmc` und Informationsfelder) statt 37~~ — überholt durch Refinement 3 (2026-11-26) | BUG-QA13-1: leere Informationsfelder einer Empfänger-XML würden beim Check-in gespeicherte Werte leeren; mit 28 Spalten bleiben sie über die bestehende Check-in-Regel erhalten, ohne Änderung am Check-in. Alternativen verworfen: leere Werte beim Check-in nicht übernehmen (bewusstes Leeren unmöglich), eigener 29-Spalten-Aufbau mit `dmc` (vierte Dateifassung) | 2026-11-26 |
 | ~~Kein zusätzlicher Hinweis im Werkzeug zur fehlenden `dmc`-Spalte~~ — überholt durch Refinement 3 | Der Check-in meldet „Datei ohne Informationsfelder – gespeicherte Werte bleiben erhalten“; die Werkzeug-CSV ist Zwischenstand für den Check-in | 2026-11-26 |
 | Adresse `/xml-pruefung` bleibt | Lesezeichen und Verweise bleiben gültig; die Adresse beschreibt weiterhin die Funktion | 2026-11-22 |
